@@ -1,26 +1,100 @@
 /* ============================================================
-   سوقنا — Final layout overrides / mobile fixes
+   سوقنا — Final layout authority (loaded last)
    ============================================================ */
 
-/* no horizontal page scroll anywhere */
 html, body { max-width: 100%; overflow-x: hidden; }
 
-/* desktop-only / mobile-only helpers (safe with flex) */
-.desk-only { display: none; }
-@media (min-width: 1024px) { .desk-only { display: block; } }
-.only-desk { display: none !important; }
-@media (min-width: 900px) { .only-desk { display: flex !important; } }
+/* ---------- rails: single-row horizontal scroll at every width ---------- */
+.rail,
+.rail-desk,
+.cat-rail,
+.brand-strip {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  gap: 10px;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  max-width: 100%;
+}
+@media (min-width: 768px) { .rail, .rail-desk, .brand-strip { gap: 14px; } }
+
+.rail > * { scroll-snap-align: start; flex: 0 0 auto; }
+.rail .pcard { width: 158px; max-width: 158px; }
+@media (min-width: 480px) { .rail .pcard { width: 172px; max-width: 172px; } }
+@media (min-width: 900px) { .rail .pcard { width: 190px; max-width: 190px; } }
+@media (min-width: 1440px) { .rail .pcard { width: 200px; max-width: 200px; } }
+
+.rail::-webkit-scrollbar,
+.rail-desk::-webkit-scrollbar,
+.cat-rail::-webkit-scrollbar,
+.brand-strip::-webkit-scrollbar { height: 5px; }
+.rail::-webkit-scrollbar-thumb,
+.rail-desk::-webkit-scrollbar-thumb,
+.cat-rail::-webkit-scrollbar-thumb,
+.brand-strip::-webkit-scrollbar-thumb { background: #d3d3dc; border-radius: 99px; }
+.rail::-webkit-scrollbar-track,
+.rail-desk::-webkit-scrollbar-track,
+.cat-rail::-webkit-scrollbar-track,
+.brand-strip::-webkit-scrollbar-track { background: transparent; }
+.cat-rail::-webkit-scrollbar { display: none; }
+
+/* ---------- product grid: always fills its column ---------- */
+.grid-products {
+  display: grid !important;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+@media (min-width: 560px) { .grid-products { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+@media (min-width: 900px) { .grid-products { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; } }
+.grid-products > * { min-width: 0; }
+
+/* ---------- listing layout ---------- */
+.listing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  .listing-layout { grid-template-columns: minmax(0, 1fr) 250px; }
+}
+.listing-layout > * { min-width: 0; }
+.filters-aside { display: none; }
+@media (min-width: 1024px) {
+  .filters-aside { display: block; position: sticky; top: 168px; max-height: calc(100vh - 190px); overflow-y: auto; }
+}
+.listing-toolbar .lt-count { order: 2; }
+@media (max-width: 1023px) {
+  .listing-toolbar { position: sticky; top: 104px; z-index: 30; }
+}
+
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; } }
+.hero > * { min-width: 0; }
+.side-lg { display: none; }
+@media (min-width: 900px) { .side-lg { display: flex; } }
+
+/* ---------- desktop / mobile visibility ---------- */
+.hide-desk { display: none; }
+.hide-mob { display: block; }
+@media (min-width: 900px) {
+  .hide-desk { display: block; }
+  .hide-mob { display: none; }
+  .bottom-nav { display: none; }
+}
+@media (max-width: 899px) { .bottom-nav { display: grid; } }
+
 .mobile-only-flex { display: inline-flex !important; }
 @media (min-width: 1024px) { .mobile-only-flex { display: none !important; } }
 
-/* toolbar sits above grid */
-.listing-toolbar .lt-count { order: 2; }
-@media (max-width: 1023px) {
-  .listing-toolbar { position: sticky; top: 108px; z-index: 30; }
-  .listing-toolbar .sort-wrap select { max-width: 150px; }
-}
-
-/* mobile filter bottom sheet */
+/* ---------- mobile filter sheet ---------- */
 .filter-sheet {
   position: fixed; bottom: 0; right: 0; left: 0; z-index: 205; background: #fff;
   border-radius: 18px 18px 0 0; max-height: 86vh; display: flex; flex-direction: column;
@@ -36,7 +110,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .filter-sheet-foot .btn { flex: 1 1 auto; height: 44px; }
 
-/* product grid: keep 2 columns, stable card heights on mobile */
+/* ---------- mobile density ---------- */
 @media (max-width: 559px) {
   .grid-products { gap: 8px; }
   .pcard-body { padding: 8px 8px 9px; }
@@ -44,54 +118,32 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .price-now { font-size: 14.5px; }
   .pcard-add { height: 30px; font-size: 11.5px; }
   .badge { font-size: 9px; padding: 2px 6px; }
+  .cat-tile { width: 72px; }
+  .cat-tile .ct-img { width: 58px; height: 58px; font-size: 24px; }
 }
-
-/* rail cards on desktop wrap nicely */
-@media (min-width: 768px) {
-  .rail { align-items: stretch; }
-  .rail .pcard { flex: 1 1 160px; max-width: 200px; }
-}
-
-/* sticky header offset for anchors */
-section[id], div[id^='cat-'] { scroll-margin-top: 150px; }
-
-/* keep mega menu inside viewport on narrow desktops */
-@media (max-width: 1100px) {
-  .mega { grid-template-columns: 200px 1fr; }
-  .mega-cols { columns: 3; }
-}
-
-/* tablet: filters move to sheet at <1024 */
-@media (max-width: 1023px) {
-  .listing-layout { grid-template-columns: 1fr; }
-}
-
-/* toast above bottom nav */
 @media (max-width: 899px) {
   .toasts { bottom: 96px; left: 12px; right: 12px; }
   .toast { max-width: none; }
-}
-
-/* footer breathing room behind bottom nav */
-@media (max-width: 899px) {
   .site-footer { padding-bottom: 118px; }
 }
 
-/* admin tables scroll instead of overflowing */
-.admin-table { min-width: 560px; }
-.panel.pad[style*='overflowX'] { overflow-x: auto; }
-
-/* PDP stacking safety */
+/* ---------- PDP stacking ---------- */
 @media (max-width: 899px) {
   .pdp-buy-box { order: 3; }
   .pdp-actions { flex-wrap: wrap; }
   .pdp-actions .btn-primary { min-width: 0; }
 }
 
-/* small tidy-ups */
-.deal-grid .dt { font-size: 11px; }
+/* ---------- misc safety ---------- */
+section[id], div[id^='cat-'] { scroll-margin-top: 150px; }
+@media (max-width: 1100px) {
+  .mega { grid-template-columns: 196px 1fr; }
+  .mega-cols { columns: 3; }
+}
+.admin-table { min-width: 540px; }
 .brand-hero h1 { font-size: 20px; }
 @media (max-width: 899px) {
   .brand-hero { padding: 18px 16px; }
   .brand-hero h1 { font-size: 18px; }
+  .deal-grid .dt { font-size: 10.5px; }
 }
