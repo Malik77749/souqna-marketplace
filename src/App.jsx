@@ -1,0 +1,66 @@
+import React from 'react'
+import { RouterProvider, useRouter, Link } from './lib/core.jsx'
+import { StoreProvider } from './lib/core.jsx'
+import { Header, Footer, BottomNav } from './components/Layout.jsx'
+import Home from './pages/Home.jsx'
+import { Listing, CategoriesPage, BrandPage } from './pages/Listing.jsx'
+import ProductPage from './pages/Product.jsx'
+import { Cart, Wishlist, Checkout, OrderSuccess } from './pages/Cart.jsx'
+import { Account } from './pages/Account.jsx'
+import Admin from './pages/Admin.jsx'
+
+function NotFound() {
+  return (
+    <div className="container page-pad">
+      <div className="empty mt-4">
+        <div className="e-ico">🧭</div>
+        <h3>الصفحة غير موجودة</h3>
+        <p>قد يكون الرابط قديماً أو تم نقل الصفحة.</p>
+        <Link to="/" className="btn btn-primary">عودة للرئيسية</Link>
+      </div>
+    </div>
+  )
+}
+
+function Routes() {
+  const { path, query } = useRouter()
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  const seg = (i) => parts[i]
+
+  if (path === '/' || path === '') return <Home />
+  if (path.startsWith('/categories')) return <CategoriesPage />
+  if (path.startsWith('/search')) return <Listing mode="search" query={query.q || ''} />
+  if (path.startsWith('/offers')) return <Listing mode="offers" />
+  if (path.startsWith('/best-sellers')) return <Listing mode="best" />
+  if (path.startsWith('/new')) return <Listing mode="new" />
+  if (path.startsWith('/recommended')) return <Listing mode="recommended" />
+  if (path.startsWith('/wishlist')) return <Wishlist />
+  if (path.startsWith('/cart')) return <Cart />
+  if (path.startsWith('/checkout')) return <Checkout />
+  if (path.startsWith('/order-success')) return <OrderSuccess id={seg(1)} />
+  if (path.startsWith('/admin')) return <Admin />
+  if (path.startsWith('/account')) return <Account tab={seg(1) === 'orders' ? 'orders' : undefined} />
+  if (path.startsWith('/brand')) return <BrandPage name={seg(1) || ''} />
+  if (path.startsWith('/p')) return <ProductPage id={seg(1)} />
+
+  if (path.startsWith('/c')) {
+    const [, dept, sub, leaf] = parts
+    if (!dept) return <CategoriesPage />
+    return <Listing mode="category" dept={dept} sub={sub} leaf={leaf} />
+  }
+  return <NotFound />
+}
+
+export default function App() {
+  return (
+    <RouterProvider>
+      <StoreProvider>
+        <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
+        <Header />
+        <main id="main"><Routes /></main>
+        <Footer />
+        <BottomNav />
+      </StoreProvider>
+    </RouterProvider>
+  )
+}

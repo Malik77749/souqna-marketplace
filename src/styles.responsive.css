@@ -1,0 +1,24 @@
+/* ============================================================
+   سوقنا — Responsive visibility (final authority, no !important wars)
+   ============================================================ */
+.hide-desk { display: none; }
+.hide-mob { display: block; }
+
+@media (min-width: 900px) {
+  .hide-desk { display: block; }
+  .hide-mob { display: none; }
+  .bottom-nav { display: none; }
+}
+@media (max-width: 899px) {
+  .bottom-nav { display: grid; }
+}
+
+/* desktop-only filter sidebar */
+.filters-aside { display: none; }
+@media (min-width: 1024px) {
+  .filters-aside { display: block; }
+}
+
+/* third hero side card: desktop only */
+.side-lg { display: none; }
+@media (min-width: 900px) { .side-lg { display: flex; } }
