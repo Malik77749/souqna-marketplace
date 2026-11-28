@@ -4,8 +4,10 @@ import { productById, relatedProducts, deptBySlug, subBySlug, PRODUCTS } from '.
 import { ProductCard, Art, Rail } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 export default function Product({ id }) {
+  useCatalog()
   const p = productById(id)
   const { addToCart, toggleWish, wishlist, markViewed, viewed, cart } = useStore()
   const [qty, setQty] = useState(1)

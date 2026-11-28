@@ -5,7 +5,7 @@
 
 const S = (slug, name, emoji, tone, children = []) => ({ slug, name, emoji, tone, children })
 
-export const DEPARTMENTS = [
+const STATIC_DEPARTMENTS = [
   {
     slug: 'electronics', name: 'الإلكترونيات والموبايلات', emoji: '📱', tone: 'blue',
     subs: [
@@ -377,9 +377,9 @@ const RAW = [
   ['cat-litter-10l', 'رمل قطط متكتل 10 لتر', 'Home Box', 'pet', 'pet-accessories', 39, 59, 4.2, 640, { e: '🐾', tone: 'teal', sold: 1800 }]
 ]
 
-const TONE_BY_DEPT = DEPARTMENTS.reduce((acc, d) => ({ ...acc, [d.slug]: d.tone }), {})
+const TONE_BY_DEPT = STATIC_DEPARTMENTS.reduce((acc, d) => ({ ...acc, [d.slug]: d.tone }), {})
 
-export const PRODUCTS = RAW.map((r, i) => {
+const STATIC_PRODUCTS = RAW.map((r, i) => {
   const [id, title, brand, dept, sub, price, oldPrice, rating, reviews, o = {}] = r
   return {
     id,
@@ -403,6 +403,16 @@ export const PRODUCTS = RAW.map((r, i) => {
     sku: 'SQ-' + String(1000 + i)
   }
 })
+
+export let DEPARTMENTS = STATIC_DEPARTMENTS
+export let PRODUCTS = STATIC_PRODUCTS
+export let BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter((b) => PRODUCTS.some((p) => p.brand === b))
+
+export function setLiveCatalog({ products, departments }) {
+  PRODUCTS = products?.length ? products : STATIC_PRODUCTS
+  DEPARTMENTS = departments?.length ? departments : STATIC_DEPARTMENTS
+  BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter((b) => PRODUCTS.some((p) => p.brand === b))
+}
 
 /* helpers */
 export const deptBySlug = (s) => DEPARTMENTS.find((d) => d.slug === s)
@@ -452,10 +462,6 @@ export const bestSellers = (n = 10) => [...PRODUCTS].sort((a, b) => b.sold - a.s
 export const newest = (n = 10) => [...PRODUCTS].slice(-n).reverse()
 export const topRated = (n = 10) => [...PRODUCTS].sort((a, b) => b.rating - a.rating).slice(0, n)
 export const onOffer = () => PRODUCTS.filter((p) => p.oldPrice > p.price)
-
-export const BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter(
-  (b) => PRODUCTS.some((p) => p.brand === b)
-)
 
 export function brandProducts(name) {
   return PRODUCTS.filter((p) => p.brand.toLowerCase() === name.toLowerCase())

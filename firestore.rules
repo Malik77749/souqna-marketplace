@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.get('admin', false) == true;
+    }
+
+    // Public storefront reads only published catalog content. Mutations require
+    // an admin custom claim issued by a trusted server (never by this client).
+    match /products/{productId} {
+      allow read: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isAdmin();
+    }
+    match /categories/{categoryId} {
+      allow read: if isAdmin() || resource.data.enabled != false;
+      allow create, update, delete: if isAdmin();
+    }
+    match /brands/{brandId} {
+      allow read: if isAdmin() || resource.data.active != false;
+      allow create, update, delete: if isAdmin();
+    }
+    match /promotions/{promotionId} {
+      allow read: if isAdmin() || resource.data.status == 'active';
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Customer identity, orders, inventory and all operational collections
+    // are private until a separate least-privilege policy is deliberately added.
+    match /orders/{document=**} { allow read, write: if isAdmin(); }
+    match /customers/{document=**} { allow read, write: if isAdmin(); }
+    match /inventory/{document=**} { allow read, write: if isAdmin(); }
+    match /sellers/{document=**} { allow read, write: if isAdmin(); }
+    match /settings/{document=**} { allow read, write: if isAdmin(); }
+    match /adminUsers/{document=**} { allow read, write: if isAdmin(); }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

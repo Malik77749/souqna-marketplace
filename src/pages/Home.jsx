@@ -3,17 +3,19 @@ import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
 import { DEPARTMENTS, PRODUCTS, bestSellers, onOffer, newest, topRated, productById, productsOfDept } from '../data/catalog.js'
 import { ProductCard, Rail, HeroSlider, Countdown, Art } from '../components/Product.jsx'
 import * as I from '../components/Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 export default function Home() {
+  const catalogRevision = useCatalog()
   const { viewed, address } = useStore()
-  const deals = useMemo(() => onOffer().slice(0, 10), [])
-  const sellers = useMemo(() => bestSellers(12), [])
-  const fresh = useMemo(() => newest(10), [])
-  const rated = useMemo(() => topRated(10), [])
+  const deals = useMemo(() => onOffer().slice(0, 10), [catalogRevision])
+  const sellers = useMemo(() => bestSellers(12), [catalogRevision])
+  const fresh = useMemo(() => newest(10), [catalogRevision])
+  const rated = useMemo(() => topRated(10), [catalogRevision])
   const recent = viewed.map(productById).filter(Boolean).slice(0, 10)
-  const flash = useMemo(() => [...onOffer()].sort((a, b) => discountPct(b.price, b.oldPrice) - discountPct(a.price, a.oldPrice)).slice(0, 5), [])
-  const express = useMemo(() => PRODUCTS.filter((p) => p.express).slice(0, 10), [])
-  const grocery = useMemo(() => productsOfDept('grocery').slice(0, 10), [])
+  const flash = useMemo(() => [...onOffer()].sort((a, b) => discountPct(b.price, b.oldPrice) - discountPct(a.price, a.oldPrice)).slice(0, 5), [catalogRevision])
+  const express = useMemo(() => PRODUCTS.filter((p) => p.express).slice(0, 10), [catalogRevision])
+  const grocery = useMemo(() => productsOfDept('grocery').slice(0, 10), [catalogRevision])
 
   return (
     <div className="page-pad">

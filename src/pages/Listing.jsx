@@ -7,11 +7,13 @@ import {
 import { ProductCard, GridSkeleton } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 /* ------------------------------------------------------------------ */
 /* Listing engine: category sheet, search, offers, curated sheets      */
 /* ------------------------------------------------------------------ */
 export function Listing({ mode, dept, sub, leaf, query }) {
+  const catalogRevision = useCatalog()
   const [brands, setBrands] = useState([])
   const [maxPrice, setMaxPrice] = useState(null)
   const [minRating, setMinRating] = useState(0)
@@ -36,7 +38,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
     if (sub) list = list.filter((p) => p.sub === sub)
     if (leaf) list = list.filter((p) => p.title.includes(leaf) || p.sub === sub || p.brand.includes(leaf))
     return list
-  }, [mode, dept, sub, leaf, query])
+  }, [mode, dept, sub, leaf, query, catalogRevision])
 
   /* reset filters when the target changes */
   useEffect(() => {
@@ -278,21 +280,14 @@ export function Listing({ mode, dept, sub, leaf, query }) {
 /* All categories page                                                 */
 /* ------------------------------------------------------------------ */
 export function CategoriesPage() {
-  const { catOverrides } = useStore()
-  const departments = useMemo(() => DEPARTMENTS
-    .map((d, index) => ({
-      ...d,
-      enabled: catOverrides[d.slug]?.enabled !== false,
-      order: catOverrides[d.slug]?.order ?? index * 10
-    }))
-    .filter((d) => d.enabled)
-    .sort((a, b) => a.order - b.order), [catOverrides])
+  const catalogRevision = useCatalog()
+  const departments = useMemo(() => DEPARTMENTS.map((d, index) => ({ ...d, enabled: true, order: d.order ?? index * 10 })), [catalogRevision])
   const [activeSlug, setActiveSlug] = useState(() => departments[0]?.slug || '')
   const activeDepartment = departments.find((d) => d.slug === activeSlug) || departments[0]
   const productCounts = useMemo(() => PRODUCTS.reduce((counts, product) => {
     counts[product.dept] = (counts[product.dept] || 0) + 1
     return counts
-  }, {}), [])
+  }, {}), [catalogRevision])
 
   return (
     <div className="page-pad">
@@ -378,6 +373,7 @@ export function CategoriesPage() {
 }
 
 export function BrandPage({ name }) {
+  useCatalog()
   const list = brandProducts(name)
   return (
     <div className="page-pad">

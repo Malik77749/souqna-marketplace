@@ -7,7 +7,7 @@ import { Listing, CategoriesPage, BrandPage } from './pages/Listing.jsx'
 import ProductPage from './pages/Product.jsx'
 import { Cart, Wishlist, Checkout, OrderSuccess } from './pages/Cart.jsx'
 import { Account } from './pages/Account.jsx'
-import Admin from './pages/Admin.jsx'
+import { CatalogProvider } from './data/CatalogProvider.jsx'
 
 function NotFound() {
   return (
@@ -38,7 +38,6 @@ function Routes() {
   if (path.startsWith('/cart')) return <Cart />
   if (path.startsWith('/checkout')) return <Checkout />
   if (path.startsWith('/order-success')) return <OrderSuccess id={seg(1)} />
-  if (path.startsWith('/admin')) return <Admin />
   if (path.startsWith('/account')) return <Account tab={seg(1) === 'orders' ? 'orders' : undefined} />
   if (path.startsWith('/brand')) return <BrandPage name={seg(1) || ''} />
   if (path.startsWith('/p')) return <ProductPage id={seg(1)} />
@@ -55,11 +54,13 @@ export default function App() {
   return (
     <RouterProvider>
       <StoreProvider>
-        <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
-        <Header />
-        <main id="main"><Routes /></main>
-        <Footer />
-        <BottomNav />
+        <CatalogProvider>
+          <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
+          <Header />
+          <main id="main"><Routes /></main>
+          <Footer />
+          <BottomNav />
+        </CatalogProvider>
       </StoreProvider>
     </RouterProvider>
   )

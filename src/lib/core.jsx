@@ -71,8 +71,8 @@ export function Link({ to, children, className, onClick, ...rest }) {
 }
 
 /* ------------------------------------------------------------------
-   Persistent shop store: cart, wishlist, recently viewed, orders,
-   address, category overrides (admin). All persisted to localStorage.
+   Persistent customer store: cart, wishlist, recently viewed, orders,
+   address and coupon. No admin roles or controls live in this store.
    ------------------------------------------------------------------ */
 const StoreCtx = createContext(null)
 const KEY = 'souqna.v1'
@@ -84,7 +84,6 @@ const EMPTY = {
   orders: [],        // [{id, date, items, total, address, payment, status}]
   address: { city: 'الرياض', district: '', street: '', phone: '', name: '' },
   coupon: null,
-  catOverrides: {},  // {slug: {enabled:boolean, order:number}}
   user: { name: 'زائر', phone: '' }
 }
 
@@ -93,7 +92,8 @@ function load() {
     const raw = localStorage.getItem(KEY)
     if (!raw) return { ...EMPTY }
     const saved = JSON.parse(raw)
-    return { ...EMPTY, ...saved }
+    const { catOverrides: _legacyAdminOverrides, ...customerState } = saved || {}
+    return { ...EMPTY, ...customerState }
   } catch {
     return { ...EMPTY }
   }
@@ -167,20 +167,13 @@ export function StoreProvider({ children }) {
 
   const setAddress = useCallback((address) => setState((s) => ({ ...s, address })), [])
   const setCoupon = useCallback((coupon) => setState((s) => ({ ...s, coupon })), [])
-  const setCatOverride = useCallback((slug, patch) => {
-    setState((s) => ({
-      ...s,
-      catOverrides: { ...s.catOverrides, [slug]: { ...(s.catOverrides[slug] || {}), ...patch } }
-    }))
-  }, [])
-
   const value = useMemo(() => ({
     ...state,
     cartCount: state.cart.reduce((n, l) => n + l.qty, 0),
     toast,
     addToCart, setQty, removeLine, clearCart, toggleWish, markViewed,
-    placeOrder, setAddress, setCoupon, setCatOverride
-  }), [state, toast, addToCart, setQty, removeLine, clearCart, toggleWish, markViewed, placeOrder, setAddress, setCoupon, setCatOverride])
+    placeOrder, setAddress, setCoupon
+  }), [state, toast, addToCart, setQty, removeLine, clearCart, toggleWish, markViewed, placeOrder, setAddress, setCoupon])
 
   return (
     <StoreCtx.Provider value={value}>

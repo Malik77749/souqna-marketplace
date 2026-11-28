@@ -4,6 +4,7 @@ import { productById, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 const COUPONS = {
   SOUQ10: { type: 'pct', value: 10, min: 0, label: 'خصم 10%' },
@@ -12,6 +13,7 @@ const COUPONS = {
 }
 
 export function useTotals() {
+  useCatalog()
   const { cart, coupon } = useStore()
   const lines = cart.map((l) => ({ ...l, product: productById(l.id) })).filter((l) => l.product)
   const subtotal = lines.reduce((n, l) => n + l.product.price * l.qty, 0)
@@ -142,6 +144,7 @@ export function Cart() {
 /* Wishlist                                                            */
 /* ------------------------------------------------------------------ */
 export function Wishlist() {
+  useCatalog()
   const { wishlist, addToCart, toggleWish } = useStore()
   const items = wishlist.map(productById).filter(Boolean)
   return (

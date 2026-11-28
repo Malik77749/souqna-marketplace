@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useRouter, useStore } from '../lib/core.jsx'
 import { DEPARTMENTS, searchProducts, brandProducts, BRAND_LIST } from '../data/catalog.js'
 import * as I from './Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 /* ------------------------------------------------------------------ */
 /* Desktop + Mobile Header with mega menu, drawer, live search         */
 /* ------------------------------------------------------------------ */
 export function Header() {
+  const catalogRevision = useCatalog()
   const { navigate, path } = useRouter()
   const { cartCount, wishlist, address } = useStore()
   const [q, setQ] = useState('')
@@ -16,10 +18,10 @@ export function Header() {
   const [activeDept, setActiveDept] = useState(DEPARTMENTS[0].slug)
   const boxRef = useRef(null)
 
-  const suggestions = useMemo(() => (q.trim().length > 0 ? searchProducts(q).slice(0, 6) : []), [q])
+  const suggestions = useMemo(() => (q.trim().length > 0 ? searchProducts(q).slice(0, 6) : []), [q, catalogRevision])
   const brandHits = useMemo(
     () => (q.trim().length > 1 ? BRAND_LIST.filter((b) => b.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 3) : []),
-    [q]
+    [q, catalogRevision],
   )
 
   useEffect(() => {
@@ -311,6 +313,7 @@ export function BottomNav() {
 /* Footer                                                              */
 /* ------------------------------------------------------------------ */
 export function Footer() {
+  useCatalog()
   const cols = [
     { h: 'تسوق معنا', links: [['الأقسام كلها', '/categories'], ['عروض اليوم', '/offers'], ['الأكثر مبيعاً', '/best-sellers'], ['وصل حديثاً', '/new'], ['مقترح لك', '/recommended']] },
     { h: 'خدمة العملاء', links: [['حسابي', '/account'], ['طلباتي', '/account/orders'], ['المفضلة', '/wishlist'], ['سلة التسوق', '/cart'], ['إتمام الطلب', '/checkout']] },
