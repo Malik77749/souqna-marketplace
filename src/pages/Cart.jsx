@@ -40,7 +40,7 @@ export function useTotals() {
 /* ------------------------------------------------------------------ */
 export function Cart() {
   const { setQty, removeLine, coupon, setCoupon, toast } = useStore()
-  const { lines, subtotal, savings, shipping, discount, total, count } = useTotals()
+  const { lines, subtotal, savings, shipping, discount, vat, total, count } = useTotals()
   const [code, setCode] = useState('')
 
   const apply = () => {
