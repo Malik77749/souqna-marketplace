@@ -12,6 +12,12 @@
 4. أنشئ حساب المدير في Firebase Authentication من Console، ثم امنحه مطالبة custom claim باسم `admin: true` حصراً من بيئة موثوقة تستخدم Firebase Admin SDK، مع آلية مراجعة/سحب صلاحية. لا توجد شاشة ترقية ذاتية داخل الموقع. بعد تعيين المطالبة، سجّل خروجاً ثم ادخل مجدداً لتجديد ID token.
 5. ابنِ وانشر مخرجات Vite بعد إدخال إعدادات Firebase. اختبر رابط الإدارة بحساب مدير تجريبي ثم حساب عادي، واختبر القواعد بمحاكي Firebase قبل تخزين بيانات الإنتاج.
 
+## Firebase Hosting
+
+نُشر الموقع إلى Firebase Hosting على موقع `souqna-market` في المشروع `souqna-a3cdd`. رابط المتجر هو [souqna-market.web.app](https://souqna-market.web.app/) ورابط بوابة الإدارة هو [souqna-market.web.app/admin/](https://souqna-market.web.app/admin/). يستخدم Firebase مخرجات مستقلة في `firebase-public/` وقاعدة مسارات `/`؛ أما `npm run build` فيبقى مخصصًا لمخرجات GitHub Pages داخل `docs/`. أمر البناء الخاص بFirebase هو `npm run build:firebase`، ويشغّل نشر Hosting البناء تلقائيًا من `predeploy`. للنشر يدويًا من بيئة موثوقة تستخدم Firebase CLI: `firebase deploy --only hosting --project souqna-a3cdd`. لا تضع ملف اعتماد حساب الخدمة في المستودع أو ضمن ملفات الموقع.
+
+تحقق النشر الأخير من استجابة HTTP 200 للصفحتين، وظهور واجهة المتجر وبوابة تسجيل دخول الإدارة في المتصفح. لم يُختبر تسجيل دخول مدير أو CRUD لعدم تحديد حساب مدير.
+
 ## الأمان
 
 تتحقق الواجهة من `admin` في Firebase ID token ولا تحفظ دوراً محلياً. هذا فحص تجربة استخدام فقط؛ `firestore.rules` هو حاجز التفويض الأساسي. المفتاح الخاص/Admin SDK يبقى خادماً فقط. قواعد المستندات الشخصية والطلبات والمخزون والإعدادات لا تسمح إلا للمدير حالياً؛ لا تضف صلاحيات العميل إلى هذه المجموعات بلا نموذج هوية وملكية وتحقق من بيانات الطلب. استخدم Firebase App Check ومصادقة متعددة العوامل، ومراجعة سجلات، وحدوداً لمعدل الطلبات قبل الإنتاج.
@@ -26,4 +32,4 @@
 
 ## حدود الاستضافة
 
-GitHub Pages يستضيف ملفات ثابتة فقط ولا يشغّل Cloud Functions أو تحققاً خادمياً للطلبات أو أسعاراً أو مدفوعات. يلزم عند إطلاق التجارة الفعلية Functions أو خادم موثوق لإنشاء الطلبات والتحقق من المخزون/الخصومات ومعالجة Webhooks الدفع، إضافة إلى سياسة احتفاظ بالبيانات ونسخ احتياطية ومراقبة. مرجع واجهات نشر القواعد: [Firebase Rules REST API: create ruleset](https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/create)، [update release](https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/patch)، و[دليل النشر الرسمي](https://firebase.google.com/docs/rules/manage-deploy).
+GitHub Pages وFirebase Hosting يستضيفان ملفات ثابتة فقط ولا يشغّلان Cloud Functions أو تحققاً خادمياً للطلبات أو الأسعار أو المدفوعات. يلزم عند إطلاق التجارة الفعلية Functions أو خادم موثوق لإنشاء الطلبات والتحقق من المخزون/الخصومات ومعالجة Webhooks الدفع، إضافة إلى سياسة احتفاظ بالبيانات ونسخ احتياطية ومراقبة. مرجع واجهات نشر القواعد: [Firebase Rules REST API: create ruleset](https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/create)، [update release](https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/patch)، و[دليل النشر الرسمي](https://firebase.google.com/docs/rules/manage-deploy).

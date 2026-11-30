@@ -4,6 +4,8 @@
 
 > **Live:** https://malik77749.github.io/souqna-marketplace/
 > **Repo:** https://github.com/Malik77749/souqna-marketplace
+> **Firebase store:** https://souqna-market.web.app/
+> **Firebase admin:** https://souqna-market.web.app/admin/
 
 ---
 
