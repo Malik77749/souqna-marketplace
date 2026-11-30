@@ -67,15 +67,22 @@ async function authorizedFetch(path, init = {}) {
 }
 
 export async function loadRecords(collectionId) {
-  const result = await authorizedFetch(`/${encodeURIComponent(collectionId)}?pageSize=100`)
-  return (result.documents || []).map((entry) => ({
+  const documents = []
+  let pageToken = ''
+  do {
+    const query = new URLSearchParams({ pageSize: '1000' })
+    if (pageToken) query.set('pageToken', pageToken)
+    const result = await authorizedFetch(`/${encodeURIComponent(collectionId)}?${query}`)
+    documents.push(...(result.documents || []))
+    pageToken = result.nextPageToken || ''
+  } while (pageToken)
+  return documents.map((entry) => ({
     id: entry.name.split('/').pop(),
     data: decodeFields(entry.fields || {})
   }))
 }
 
 export async function countRecords(collectionId) {
-  // The dashboard uses the first page, capped at 100 records; it never implies an exact total.
   return (await loadRecords(collectionId)).length
 }
 

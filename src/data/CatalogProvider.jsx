@@ -48,6 +48,7 @@ function normalizeProduct(product) {
     ...product,
     id: product.id,
     title: product.title || '',
+    imageUrl: product.imageUrl || product.image || '',
     brand: product.brand || product.brandName || '',
     dept: product.dept || product.categoryId || '',
     sub: product.sub || product.subCategoryId || '',
@@ -90,7 +91,10 @@ export function CatalogProvider({ children }) {
       }
     }
     sync()
-    return () => { cancelled = true }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') sync()
+    }, 30000)
+    return () => { cancelled = true; window.clearInterval(timer) }
   }, [])
 
   return <CatalogContext.Provider value={revision}>{children}</CatalogContext.Provider>

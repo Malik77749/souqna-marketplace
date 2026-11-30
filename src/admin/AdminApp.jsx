@@ -6,8 +6,9 @@ import {
   signInWithEmailAndPassword,
   signOut
 } from '@firebase/auth'
-import { auth, firebaseReady, missingFirebaseConfig } from './firebase.js'
+import { auth, firebaseReady, missingFirebaseConfig, storageReady } from './firebase.js'
 import { ADMIN_COLLECTIONS, countRecords, loadRecords, removeRecord, saveRecord } from './data.js'
+import { uploadProductImage } from './storage.js'
 
 const STORE_URL = import.meta.env.BASE_URL
 
@@ -103,6 +104,7 @@ function AdminConsole({ user, onLogout }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [editor, setEditor] = useState(null)
+  const [uploadProgress, setUploadProgress] = useState(null)
   const current = ADMIN_COLLECTIONS.find((item) => item.id === active)
 
   const title = useMemo(() => current?.label || 'نظرة عامة', [current])
@@ -115,6 +117,15 @@ function AdminConsole({ user, onLogout }) {
       .then(setRecords)
       .catch((reason) => setError(reason?.message || 'تعذر قراءة المجموعة. تحقق من قواعد Firestore.'))
       .finally(() => setBusy(false))
+  }, [active])
+
+  useEffect(() => {
+    if (active === 'overview') return undefined
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      loadRecords(active).then(setRecords).catch((reason) => setError(reason?.message || 'تعذر مزامنة البيانات.'))
+    }, 30000)
+    return () => window.clearInterval(timer)
   }, [active])
 
   useEffect(() => {
@@ -145,6 +156,23 @@ function AdminConsole({ user, onLogout }) {
     } catch (reason) {
       setError(reason instanceof SyntaxError ? 'صيغة JSON غير صحيحة.' : reason?.message || 'تعذر حفظ السجل.')
     } finally { setBusy(false) }
+  }
+
+  async function chooseProductImage(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || active !== 'products') return
+    setError('')
+    setUploadProgress(0)
+    try {
+      const imageUrl = await uploadProductImage(file, editor.id, setUploadProgress)
+      const product = JSON.parse(editor.json)
+      setEditor({ ...editor, json: JSON.stringify({ ...product, imageUrl }, null, 2) })
+    } catch (reason) {
+      setError(reason?.message || 'تعذر رفع الصورة؛ تحقق من اتصال Storage وقواعده.')
+    } finally {
+      setUploadProgress(null)
+    }
   }
 
   async function erase(id) {
@@ -182,7 +210,7 @@ function AdminConsole({ user, onLogout }) {
             </>
           ) : (
             <section className="data-panel">
-              <div className="table-toolbar"><div><h2>{title}</h2><p>يعرض حتى 100 مستند. البيانات تُقرأ وتُكتب مباشرة من Firestore.</p></div><div><button className="secondary-btn" onClick={refresh} disabled={busy}>تحديث</button><button className="primary-btn compact" onClick={() => setEditor({ id: '', json: '{\n  \n}' })}>إضافة سجل</button></div></div>
+              <div className="table-toolbar"><div><h2>{title}</h2><p>تحديث يدوي أو مزامنة تلقائية كل 30 ثانية أثناء عرض الصفحة.</p></div><div><button className="secondary-btn" onClick={refresh} disabled={busy}>تحديث الآن</button><button className="primary-btn compact" onClick={() => setEditor({ id: '', json: '{\n  \n}' })}>إضافة سجل</button></div></div>
               {busy ? <div className="empty-state">جارٍ تحميل البيانات…</div> : records.length === 0 ? <div className="empty-state"><strong>لا توجد سجلات في هذه المجموعة</strong><span>أضف سجلاً أو استورد بيانات الكتالوج بعد تهيئة مخطط Firebase.</span></div> : (
                 <div className="records-list"><div className="record-head"><span>المعرّف</span><span>الاسم / المعاينة</span><span>الإجراءات</span></div>
                   {records.map((record) => <article className="record-row" key={record.id}><code>{record.id}</code><div><strong>{record.data.name || record.data.title || record.data.label || 'مستند بيانات'}</strong><pre>{JSON.stringify(record.data, null, 2).slice(0, 360)}{JSON.stringify(record.data, null, 2).length > 360 ? '…' : ''}</pre></div><div className="record-actions"><button onClick={() => setEditor({ id: record.id, json: JSON.stringify(record.data, null, 2) })}>تعديل</button><button className="danger-btn" onClick={() => erase(record.id)}>حذف</button></div></article>)}
@@ -192,7 +220,7 @@ function AdminConsole({ user, onLogout }) {
           )}
         </div>
       </main>
-      {editor && <div className="modal-backdrop" role="presentation"><section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div className="modal-title"><div><span className="eyebrow">Firestore · {active}</span><h2 id="editor-title">{editor.id ? 'تعديل مستند' : 'إضافة مستند'}</h2></div><button className="close-btn" onClick={() => setEditor(null)} aria-label="إغلاق">×</button></div>{editor.id && <label>معرّف المستند<input readOnly value={editor.id} /></label>}<label>بيانات المستند بصيغة JSON<textarea rows="14" spellCheck="false" value={editor.json} onChange={(event) => setEditor({ ...editor, json: event.target.value })} /></label><p>استخدم مخطط المجموعة الموثق. التغييرات تؤثر مباشرة على قاعدة Firebase عند تكوينها.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setEditor(null)}>إلغاء</button><button className="primary-btn compact" onClick={persist} disabled={busy}>حفظ في Firestore</button></div></section></div>}
+      {editor && <div className="modal-backdrop" role="presentation"><section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div className="modal-title"><div><span className="eyebrow">Firestore · {active}</span><h2 id="editor-title">{editor.id ? 'تعديل مستند' : 'إضافة مستند'}</h2></div><button className="close-btn" onClick={() => setEditor(null)} aria-label="إغلاق">×</button></div>{editor.id && <label>معرّف المستند<input readOnly value={editor.id} /></label>}{active === 'products' && (storageReady ? <div className="image-upload"><label>صورة المنتج من الجهاز<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={chooseProductImage} disabled={!editor.id || uploadProgress !== null} /></label><small>{editor.id ? 'JPG أو PNG أو WebP أو AVIF · حتى 5 ميجابايت. ارفع الصورة ثم احفظ سجل المنتج.' : 'احفظ سجل المنتج أولاً، ثم افتحه للتعديل لرفع الصورة.'}</small>{uploadProgress !== null && <progress max="100" value={uploadProgress}>{uploadProgress}%</progress>}</div> : <div className="image-upload"><strong>رفع الصور غير مفعّل بعد</strong><small>لم يتم إنشاء bucket في Firebase Storage بعد. تم إيقاف الرفع لحماية الواجهة؛ يلزم إنشاء bucket ونشر storage.rules ثم تمكين VITE_FIREBASE_STORAGE_ENABLED.</small></div>)}<label>بيانات المستند بصيغة JSON<textarea rows="14" spellCheck="false" value={editor.json} onChange={(event) => setEditor({ ...editor, json: event.target.value })} /></label><p>استخدم مخطط المجموعة الموثق. التغييرات تؤثر مباشرة على قاعدة Firebase عند تكوينها.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setEditor(null)}>إلغاء</button><button className="primary-btn compact" onClick={persist} disabled={busy || uploadProgress !== null}>حفظ في Firestore</button></div></section></div>}
     </div>
   )
 }

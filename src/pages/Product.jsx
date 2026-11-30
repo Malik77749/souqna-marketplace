@@ -75,7 +75,8 @@ export default function Product({ id }) {
           {/* gallery */}
           <div className="pdp-gallery">
             <div className="pdp-main-img">
-              <Art emoji={artVariants[thumb].emoji} tone={artVariants[thumb].tone} />
+              <Art emoji={artVariants[Math.max(0, thumb - (p.imageUrl ? 1 : 0))].emoji} tone={artVariants[Math.max(0, thumb - (p.imageUrl ? 1 : 0))].tone} />
+              {p.imageUrl && thumb === 0 && <img src={p.imageUrl} alt={p.title} onError={(event) => { event.currentTarget.style.display = 'none' }} />}
               {off > 0 && <span className="badge deal" style={{ position: 'absolute', top: 10, right: 10, fontSize: 12, padding: '5px 10px' }}>خصم {off}%</span>}
               <button
                 className={'pcard-fav' + (wished ? ' on' : '')}
@@ -87,9 +88,9 @@ export default function Product({ id }) {
               </button>
             </div>
             <div className="pdp-thumbs">
-              {artVariants.map((v, i) => (
+              {(p.imageUrl ? [{ label: 'الصورة الرئيسية', imageUrl: p.imageUrl }, ...artVariants] : artVariants).map((v, i) => (
                 <button key={v.label} className={'pdp-thumb' + (i === thumb ? ' on' : '')} onClick={() => setThumb(i)} aria-label={v.label}>
-                  <Art emoji={v.emoji} tone={v.tone} />
+                  {v.imageUrl ? <img src={v.imageUrl} alt="" /> : <Art emoji={v.emoji} tone={v.tone} />}
                 </button>
               ))}
             </div>

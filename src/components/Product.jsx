@@ -31,6 +31,7 @@ export function ProductCard({ p, rail = false, compact = false }) {
     <article className={'pcard' + (rail ? ' rail-card' : '') + (p.stock === 0 ? ' pcard-oos' : '')}>
       <Link to={'/p/' + p.id} className="pcard-media" aria-label={p.title}>
         <Art emoji={p.emoji} tone={p.tone} />
+        {p.imageUrl && <img src={p.imageUrl} alt={p.title} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
         <div className="pcard-badges">
           {off > 0 && <span className="badge deal">خصم {off}%</span>}
           {badgeText && <span className={'badge ' + p.badge}>{badgeText}</span>}
