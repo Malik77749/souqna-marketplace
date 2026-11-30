@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import { productById, relatedProducts, deptBySlug, subBySlug, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art, Rail } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
@@ -9,7 +9,7 @@ import { useCatalog } from '../data/CatalogProvider.jsx'
 export default function Product({ id }) {
   useCatalog()
   const p = productById(id)
-  const { addToCart, toggleWish, wishlist, markViewed, viewed, cart } = useStore()
+  const { addToCart, toggleWish, wishlist, markViewed, viewed, cart, address } = useStore()
   const [qty, setQty] = useState(1)
   const [color, setColor] = useState(0)
   const [size, setSize] = useState(0)
@@ -109,11 +109,11 @@ export default function Product({ id }) {
 
             <div className="pdp-price-box">
               <div className="pdp-price">
-                <b>{sar(p.price)}</b><span className="cur">ر.س</span>
-                {p.oldPrice > p.price && <s>{sar(p.oldPrice)} ر.س</s>}
-                {off > 0 && <span className="price-off" style={{ fontSize: 14 }}>وفّر {sar(p.oldPrice - p.price)} ر.س ({off}%)</span>}
+                <b>{formatAmount(p.price)}</b><span className="cur">ر.ي</span>
+                {p.oldPrice > p.price && <s>{formatAmount(p.oldPrice)} ر.ي</s>}
+                {off > 0 && <span className="price-off" style={{ fontSize: 14 }}>وفّر {formatAmount(p.oldPrice - p.price)} ر.ي ({off}%)</span>}
               </div>
-              <p className="pdp-vat">السعر شامل ضريبة القيمة المضافة · الدفع عند الاستلام متاح</p>
+              <p className="pdp-vat">السعر والتوفر ورسوم الشحن تقديرية في هذه النسخة التجريبية.</p>
             </div>
 
             {p.colors && (
@@ -158,7 +158,7 @@ export default function Product({ id }) {
 
             <div className="pdp-meta">
               <div className="meta-line"><I.Truck width="17" height="17" /> {p.express ? <>توصيل <b>إكسبرس</b> — اطلب الآن ويصلك اليوم</> : <>توصيل خلال <b>2-4 أيام عمل</b></>}</div>
-              <div className="meta-line"><I.Shield width="17" height="17" /> دفع آمن · إرجاع مجاني خلال 15 يوم</div>
+              <div className="meta-line"><I.Shield width="17" height="17" /> طلب تجريبي · لا تُدخل بيانات بطاقة</div>
               <div className="meta-line"><I.Check width="17" height="17" /> {p.stock > 8 ? 'متوفر في المخزون' : `باقي ${p.stock} قطع فقط في المخزون`}</div>
             </div>
           </div>
@@ -166,9 +166,9 @@ export default function Product({ id }) {
           {/* buy box */}
           <div className="pdp-buy-box">
             <div className="pdp-price" style={{ marginBottom: 8 }}>
-              <b style={{ fontSize: 22 }}>{sar(p.price)}</b><span className="cur">ر.س</span>
+              <b style={{ fontSize: 22 }}>{formatAmount(p.price)}</b><span className="cur">ر.ي</span>
             </div>
-            <div className="buy-row"><I.Truck width="16" height="16" /> التوصيل إلى <b>الرياض</b></div>
+            <div className="buy-row"><I.Truck width="16" height="16" /> التوصيل إلى <b>{address.city}</b></div>
             <div className="buy-row"><I.Bolt width="16" height="16" /> {p.express ? 'خلال ساعات — إكسبرس' : '2-4 أيام عمل'}</div>
             <div className="divider" />
             <div className="row between mb-1">
@@ -192,10 +192,7 @@ export default function Product({ id }) {
               <span className="xs muted">تقييم البائع 4.8 · شحن سريع · إرجاع مجاني</span>
             </div>
             <div className="row wrap mt-2" style={{ gap: 6 }}>
-              <span className="pay-badge" style={{ background: '#101018', color: '#fff' }}>مدى</span>
-              <span className="pay-badge" style={{ background: '#101018', color: '#fff' }}>VISA</span>
-              <span className="pay-badge" style={{ background: '#101018', color: '#fff' }}>تابي</span>
-              <span className="pay-badge" style={{ background: '#101018', color: '#fff' }}>تمارا</span>
+              <span className="pay-badge">خيارات الدفع تُفعّل بعد ربط مزود محلي</span>
             </div>
           </div>
         </div>
@@ -211,12 +208,12 @@ export default function Product({ id }) {
           {tab === 'desc' && (
             <div style={{ fontSize: 13.5, lineHeight: 1.9, color: '#3a3a44' }}>
               <p>{p.title} من {p.brand} — منتج أصلي 100% يوفّر لك أداءً موثوقاً وتصميماً عصرياً.</p>
-              <p>يأتي هذا المنتج ضمن تشكيلة <b>{sub?.name}</b> في قسم <b>{dept?.name}</b> في سوقنا، ويتميز بجودة تصنيع عالية وتجربة استخدام سهلة. تم اختياره بعناية ضمن الأكثر طلباً لدى عملائنا في المملكة.</p>
+              <p>يأتي هذا المنتج ضمن تشكيلة <b>{sub?.name}</b> في قسم <b>{dept?.name}</b> في سوقنا، ويتميز بتجربة استخدام سهلة. هذا الوصف والسجل المعروض جزء من كتالوج تجريبي يحتاج مراجعة قبل البيع.</p>
               <ul style={{ paddingRight: 18, listStyle: 'disc' }}>
                 <li>منتج أصلي مع ضمان الوكيل.</li>
-                <li>{p.express ? 'متوفر للتوصيل الإكسبرس في نفس اليوم داخل المدن الرئيسية.' : 'شحن سريع إلى جميع مناطق المملكة خلال 2-4 أيام عمل.'}</li>
+                <li>{p.express ? 'خدمة سريعة داخل المدينة عند توفرها.' : 'مدة الشحن تقديرية وتختلف حسب المدينة ومزود التوصيل.'}</li>
                 <li>إرجاع مجاني خلال 15 يوم من الاستلام.</li>
-                <li>الدفع الآمن عبر مدى، فيزا، ماستركارد، أبل باي، أو الدفع عند الاستلام.</li>
+                <li>لا تتم معالجة مدفوعات إلكترونية في النسخة التجريبية.</li>
               </ul>
             </div>
           )}
@@ -253,9 +250,9 @@ export default function Product({ id }) {
               </div>
               <div className="divider" />
               {[
-                ['أحمد الشمري', 5, 'جودة ممتازة ووصل أسرع من المتوقع، أنصح به بشدة.'],
-                ['نورة العتيبي', 4, 'المنتج مطابق للوصف تماماً، والتغليف كان احترافي.'],
-                ['خالد القحطاني', 5, 'أفضل سعر لقيته، والتعامل مع البائع كان مريح.']
+                ['أحمد صالح', 5, 'عرض تجريبي لتجربة صفحة المنتج.'],
+                ['نجلاء عبدالله', 4, 'عرض تجريبي لتجربة صفحة المنتج.'],
+                ['خالد محمد', 5, 'عرض تجريبي لتجربة صفحة المنتج.']
               ].map(([n, s, t]) => (
                 <div key={n} style={{ padding: '10px 0', borderBottom: '1px solid var(--line-2)' }}>
                   <div className="row" style={{ gap: 8 }}>
@@ -263,7 +260,7 @@ export default function Product({ id }) {
                     <span className="row" style={{ color: '#f5a623', gap: 1 }}>
                       {[1, 2, 3, 4, 5].map((x) => <I.Star key={x} width="12" height="12" filled={x <= s} />)}
                     </span>
-                    <span className="xs muted">مشتري موثّق</span>
+                    <span className="xs muted">تقييم تجريبي</span>
                   </div>
                   <p className="small mt-1" style={{ color: '#46464f' }}>{t}</p>
                 </div>
@@ -275,12 +272,11 @@ export default function Product({ id }) {
             <div style={{ fontSize: 13.5, lineHeight: 1.9, color: '#3a3a44' }}>
               <h4 style={{ fontSize: 14, marginBottom: 6 }}>خيارات التوصيل</h4>
               <ul style={{ paddingRight: 18, listStyle: 'disc' }}>
-                <li><b>إكسبرس:</b> خلال ساعات داخل الرياض وجدة والدمام (رسوم 15 ر.س).</li>
-                <li><b>قياسي:</b> 2-4 أيام عمل — مجاني للطلبات فوق 200 ر.س.</li>
-                <li><b>الاستلام من الفرع:</b> متاح خلال 24 ساعة.</li>
+                <li><b>توصيل سريع:</b> داخل المدينة عند توفر الخدمة، والرسوم تقديرية.</li>
+                <li><b>توصيل عادي:</b> المدة والتكلفة تُحددان بعد اعتماد شركة توصيل محلية.</li>
               </ul>
               <h4 style={{ fontSize: 14, margin: '12px 0 6px' }}>الإرجاع والاستبدال</h4>
-              <p>يمكنك إرجاع المنتج خلال 15 يوم من الاستلام بشرط أن يكون بحالته الأصلية مع التغليف والملحقات. الإرجاع مجاني عبر أقرب نقطة استلام.</p>
+              <p>سياسة الإرجاع ومدة الضمان تحتاجان اعتماداً محلياً قبل بدء استقبال طلبات حقيقية.</p>
             </div>
           )}
         </div>

@@ -1,12 +1,18 @@
-import React from 'react'
-import { Link, sar, useStore, useRouter } from '../lib/core.jsx'
+import React, { useState } from 'react'
+import { Link, formatAmount, useStore } from '../lib/core.jsx'
 import { Art } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
 
 export function Account({ tab }) {
-  const { orders, wishlist, address, user } = useStore()
+  const { orders, wishlist, address, user, setAddress, toast } = useStore()
   const active = tab || 'profile'
+  const [profile, setProfile] = useState(() => ({ name: address.name || '', phone: address.phone || '', city: address.city || 'صنعاء' }))
+  const updateProfile = (key) => (event) => setProfile((current) => ({ ...current, [key]: event.target.value }))
+  const saveProfile = () => {
+    setAddress({ ...address, ...profile })
+    toast('تم حفظ بياناتك على هذا الجهاز في النسخة التجريبية.')
+  }
 
   const nav = [
     ['profile', 'بياناتي', I.User, '/account'],
@@ -27,7 +33,6 @@ export function Account({ tab }) {
               <strong style={{ fontSize: 17 }}>{user.name === 'زائر' ? 'مرحباً بك في سوقنا' : user.name}</strong>
               <div className="xs" style={{ opacity: .75 }}>{address.city} · {orders.length} طلب · {wishlist.length} مفضلة</div>
             </div>
-            <Link to="/admin" className="btn btn-primary hide-mob" style={{ height: 38, fontSize: 12.5 }}>لوحة التحكم</Link>
           </div>
         </div>
 
@@ -38,7 +43,6 @@ export function Account({ tab }) {
                 <Ico width="17" height="17" /> {label}
               </Link>
             ))}
-            <Link to="/admin"><I.Sliders width="17" height="17" /> لوحة التحكم</Link>
             <Link to="/"><I.Logout width="17" height="17" /> تسجيل الخروج</Link>
           </nav>
 
@@ -58,8 +62,8 @@ export function Account({ tab }) {
                     <div className="order-card" key={o.id}>
                       <div className="order-head">
                         <div><span className="xs muted">رقم الطلب</span><div className="bold">{o.id}</div></div>
-                        <div><span className="xs muted">التاريخ</span><div>{new Date(o.date).toLocaleDateString('ar-SA')}</div></div>
-                        <div><span className="xs muted">الإجمالي</span><div className="bold">{sar(o.total)} ر.س</div></div>
+                        <div><span className="xs muted">التاريخ</span><div>{new Date(o.date).toLocaleDateString('ar-YE')}</div></div>
+                        <div><span className="xs muted">الإجمالي</span><div className="bold">{formatAmount(o.total)} ر.ي</div></div>
                         <span className="order-status">{o.status}</span>
                       </div>
                       <div className="order-thumbs">
@@ -70,7 +74,7 @@ export function Account({ tab }) {
                         ))}
                       </div>
                       <div className="row between wrap">
-                        <span className="xs muted">{o.items.length} منتج · {({ mada: 'مدى', visa: 'فيزا', applepay: 'Apple Pay', tabby: 'تابي', cod: 'عند الاستلام' })[o.payment] || o.payment}</span>
+                        <span className="xs muted">{o.items.length} منتج · {o.payment === 'cod' ? 'الدفع عند الاستلام (تجريبي)' : 'طريقة دفع تجريبية'}</span>
                         <div className="row" style={{ gap: 6 }}>
                           <span className="pill-note xs">🚚 في الطريق</span>
                         </div>
@@ -96,19 +100,19 @@ export function Account({ tab }) {
                 <h2 style={{ fontSize: 18, marginBottom: 10 }}>بياناتي</h2>
                 <div className="form-card">
                   <div className="form-row two">
-                    <div className="field"><label>الاسم</label><input defaultValue={address.name} placeholder="اسمك الكامل" /></div>
-                    <div className="field"><label>الجوال</label><input defaultValue={address.phone} placeholder="05xxxxxxxx" /></div>
+                    <div className="field"><label>الاسم</label><input value={profile.name} onChange={updateProfile('name')} placeholder="اسمك الكامل" /></div>
+                    <div className="field"><label>الجوال</label><input value={profile.phone} onChange={updateProfile('phone')} placeholder="771234567" inputMode="tel" /></div>
                   </div>
-                  <div className="form-row two">
-                    <div className="field"><label>البريد الإلكتروني</label><input placeholder="you@example.com" /></div>
+                  <div className="form-row">
                     <div className="field">
                       <label>المدينة</label>
-                      <select defaultValue={address.city}>
-                        {['الرياض', 'جدة', 'الدمام', 'مكة المكرمة', 'المدينة المنورة'].map((c) => <option key={c}>{c}</option>)}
+                      <select value={profile.city} onChange={updateProfile('city')}>
+                        {['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'سيئون', 'مأرب', 'شبوة'].map((c) => <option key={c}>{c}</option>)}
                       </select>
                     </div>
                   </div>
-                  <button className="btn btn-primary">حفظ التغييرات</button>
+                  <p className="xs muted">تُحفظ البيانات على هذا الجهاز فقط؛ لا ينشئ هذا النموذج حساباً أو ملفاً خادمياً.</p>
+                  <button className="btn btn-primary" onClick={saveProfile}>حفظ التغييرات</button>
                 </div>
                 <div className="form-card mt-2">
                   <h3 style={{ fontSize: 15, marginBottom: 8 }}>ملخص النشاط</h3>

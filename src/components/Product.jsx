@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import * as I from './Icons.jsx'
 
 /* ------------------------------------------------------------------ */
@@ -67,8 +67,8 @@ export function ProductCard({ p, rail = false, compact = false }) {
         )}
 
         <div className="pcard-price">
-          <span className="price-now">{sar(p.price)} <span className="cur">ر.س</span></span>
-          {p.oldPrice > p.price && <s className="price-old">{sar(p.oldPrice)}</s>}
+          <span className="price-now">{formatAmount(p.price)} <span className="cur">ر.ي</span></span>
+          {p.oldPrice > p.price && <s className="price-old">{formatAmount(p.oldPrice)}</s>}
         </div>
 
         {!compact && (

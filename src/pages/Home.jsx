@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import { DEPARTMENTS, PRODUCTS, bestSellers, onOffer, newest, topRated, productById, productsOfDept } from '../data/catalog.js'
 import { ProductCard, Rail, HeroSlider, Countdown, Art } from '../components/Product.jsx'
 import * as I from '../components/Icons.jsx'
@@ -23,8 +23,8 @@ export default function Home() {
         {/* ---------- express benefit strip ---------- */}
         <div className="row wrap" style={{ gap: 8, padding: '10px 0 2px', fontSize: 11.5, fontWeight: 600, color: '#4a4a55' }}>
           <span className="pill-note"><I.Bolt width="13" height="13" /> توصيل إكسبرس خلال ساعات</span>
-          <span className="pill-note"><I.Shield width="13" height="13" /> دفع آمن 100%</span>
-          <span className="pill-note"><I.Truck width="13" height="13" /> توصيل مجاني فوق 200 ر.س</span>
+          <span className="pill-note"><I.Shield width="13" height="13" /> طلب تجريبي بلا تحصيل مالي</span>
+          <span className="pill-note"><I.Truck width="13" height="13" /> توصيل مجاني فوق 200 ر.ي</span>
           <span className="pill-note pill-warn">↩ إرجاع مجاني خلال 15 يوم</span>
         </div>
 
@@ -43,7 +43,7 @@ export default function Home() {
               <span className="sc-emoji">☕</span>
             </Link>
             <Link to="/c/grocery" className="side-card side-lg" style={{ background: 'linear-gradient(150deg,#8a5a00,#c98a00)', color: '#fff' }}>
-              <b>المقاضي تبدأ من ١ ر.س</b>
+              <b>مقاضي يومية بأسعار تجريبية</b>
               <small>توصيل في نفس اليوم</small>
               <span className="sc-emoji">🛒</span>
             </Link>
@@ -96,7 +96,7 @@ export default function Home() {
                   <div className="db">
                     <div className="dt">{p.title}</div>
                     <div className="dp">
-                      <b>{sar(p.price)}</b> <s>{sar(p.oldPrice)}</s>
+                      <b>{formatAmount(p.price)}</b> <s>{formatAmount(p.oldPrice)}</s>
                       <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--red)' }}>-{discountPct(p.price, p.oldPrice)}%</span>
                     </div>
                     <div className="stock-bar"><i style={{ width: Math.min(96, 30 + p.reviews % 60) + '%' }} /></div>
@@ -113,7 +113,7 @@ export default function Home() {
           <div className="bento">
             <Link to="/c/electronics/laptops" className="bento-card big" style={{ background: 'linear-gradient(140deg,#101018,#2b2b3d 60%,#4a4a68)', minHeight: 150 }}>
               <span className="bc-emoji">💻</span>
-              <span className="pill">خصم حتى 150 ر.س</span>
+              <span className="pill">خصم حتى 150 ر.ي</span>
               <b>لابتوبات بأقل أسعار السنة</b>
               <small>كود LAPTOPS150 — لأجهزة مختارة</small>
             </Link>
@@ -196,7 +196,7 @@ export default function Home() {
         )}
 
         {/* ---------- top rated ---------- */}
-        <Rail title="الأعلى تقييماً" sub="آراء عملاء موثّقة" href="/recommended">
+        <Rail title="الأعلى تقييماً" sub="تقييمات تجريبية للمنتجات" href="/recommended">
           {rated.map((p) => <ProductCard key={p.id} p={p} rail />)}
         </Rail>
       </div>

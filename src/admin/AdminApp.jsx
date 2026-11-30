@@ -9,7 +9,7 @@ import {
 import { auth, firebaseReady, missingFirebaseConfig } from './firebase.js'
 import { ADMIN_COLLECTIONS, countRecords, loadRecords, removeRecord, saveRecord } from './data.js'
 
-const STORE_URL = 'https://malik77749.github.io/souqna-marketplace/'
+const STORE_URL = import.meta.env.BASE_URL
 
 function FirebaseSetup() {
   return (
@@ -69,7 +69,7 @@ function Login() {
         <h1>تسجيل دخول الإدارة</h1>
         <p>بوابة داخلية منفصلة. يمنح تسجيل الدخول وحده صلاحية الوصول بعد التحقق من دور المدير.</p>
         <form onSubmit={submit}>
-          <label>البريد الإلكتروني<input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label>البريد الإلكتروني<input type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label>كلمة المرور<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <button className="primary-btn" disabled={busy}>{busy ? 'جارٍ التحقق…' : 'دخول آمن'}</button>
         </form>
@@ -89,8 +89,11 @@ function authMessage(error) {
   const code = error?.code || ''
   if (code.includes('invalid-credential') || code.includes('user-not-found') || code.includes('wrong-password')) return 'تعذر التحقق من بيانات الدخول.'
   if (code.includes('too-many-requests')) return 'محاولات كثيرة؛ انتظر قليلاً ثم أعد المحاولة.'
-  if (code.includes('network-request-failed')) return 'تعذر الاتصال بخدمة Firebase.'
-  return error?.message || 'حدث خطأ أثناء الاتصال بالمصادقة.'
+  if (code.includes('network-request-failed')) return 'تعذر الاتصال بخدمة Firebase. تحقق من الإنترنت ثم أعد المحاولة.'
+  if (code.includes('operation-not-allowed')) return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل في Firebase.'
+  if (code.includes('unauthorized-domain')) return 'هذا النطاق غير مصرّح به في إعدادات Firebase Authentication.'
+  if (code.includes('invalid-api-key') || code.includes('configuration-not-found')) return 'إعداد Firebase غير مكتمل؛ أبلغ مسؤول المتجر.'
+  return 'تعذر تسجيل الدخول حالياً. تحقق من البيانات أو أعد المحاولة لاحقاً.'
 }
 
 function AdminConsole({ user, onLogout }) {

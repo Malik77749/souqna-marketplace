@@ -1,15 +1,12 @@
 /**
  * سوقنا (Souqna) — Arabic RTL multi-vendor marketplace
  * ---------------------------------------------------
- * Front-end architecture modelled on the structure of noon.com Saudi Arabia:
+ * Front-end architecture for an Arabic RTL multi-vendor marketplace:
  * department → sub-category → third-level branch, megamenu, product rails,
  * flash deals, PDP, cart, 3-step checkout, account, order history, admin.
  *
- * Noon blocks automated crawling of its catalogue, so the taxonomy in
- * src/data/catalog.js was reconstructed from the official Saudi storefront's
- * public navigation (departments, sub-departments and third-level branches)
- * plus the structure visible in the supplied app screenshots. It is a
- * *structural reconstruction*, not a scrape of Noon's product database.
+ * The demo taxonomy uses familiar online-shopping departments. Product data
+ * and prices are illustrative and require local review before commercial use.
  *
  * Stack: React 18 + Vite. No backend — all state in localStorage.
  *

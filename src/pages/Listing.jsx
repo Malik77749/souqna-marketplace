@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import {
   PRODUCTS, DEPARTMENTS, deptBySlug, subBySlug, searchProducts, brandProducts,
   brandsOf, minMaxPrice, bestSellers, newest, topRated, onOffer
@@ -92,7 +92,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
   const toggleBrand = (b) => setBrands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]))
   const activeChips = [
     ...brands.map((b) => ({ label: b, clear: () => toggleBrand(b) })),
-    ...(maxPrice != null ? [{ label: `أقل من ${maxPrice} ر.س`, clear: () => setMaxPrice(null) }] : []),
+    ...(maxPrice != null ? [{ label: `أقل من ${maxPrice} ر.ي`, clear: () => setMaxPrice(null) }] : []),
     ...(minRating ? [{ label: `${minRating}★ وأعلى`, clear: () => setMinRating(0) }] : []),
     ...(onlyExpress ? [{ label: 'إكسبرس فقط', clear: () => setOnlyExpress(false) }] : []),
     ...(onlyDeals ? [{ label: 'خصم 20%+', clear: () => setOnlyDeals(false) }] : [])
@@ -134,7 +134,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
             onChange={(e) => setMaxPrice(e.target.value === '' ? null : Number(e.target.value))}
             aria-label="أقصى سعر"
           />
-          <span className="xs muted">ر.س</span>
+          <span className="xs muted">ر.ي</span>
         </div>
         <div className="chip-row" style={{ marginTop: 8 }}>
           {[100, 300, 1000, 3000].map((v) => (
