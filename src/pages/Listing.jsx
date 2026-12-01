@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, sar, discountPct } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import {
   PRODUCTS, DEPARTMENTS, deptBySlug, subBySlug, searchProducts, brandProducts,
   brandsOf, minMaxPrice, bestSellers, newest, topRated, onOffer
@@ -8,11 +8,13 @@ import { ProductCard, GridSkeleton } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import { listProducts } from '../lib/db.js'
 import * as I from '../components/Icons.jsx'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 /* ------------------------------------------------------------------ */
 /* Listing engine: category sheet, search, offers, curated sheets      */
 /* ------------------------------------------------------------------ */
 export function Listing({ mode, dept, sub, leaf, query }) {
+  const catalogRevision = useCatalog()
   const [brands, setBrands] = useState([])
   const [maxPrice, setMaxPrice] = useState(null)
   const [minRating, setMinRating] = useState(0)
@@ -116,7 +118,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
   const toggleBrand = (b) => setBrands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]))
   const activeChips = [
     ...brands.map((b) => ({ label: b, clear: () => toggleBrand(b) })),
-    ...(maxPrice != null ? [{ label: `أقل من ${maxPrice} ر.س`, clear: () => setMaxPrice(null) }] : []),
+    ...(maxPrice != null ? [{ label: `أقل من ${maxPrice} ر.ي`, clear: () => setMaxPrice(null) }] : []),
     ...(minRating ? [{ label: `${minRating}★ وأعلى`, clear: () => setMinRating(0) }] : []),
     ...(onlyExpress ? [{ label: 'إكسبرس فقط', clear: () => setOnlyExpress(false) }] : []),
     ...(onlyDeals ? [{ label: 'خصم 20%+', clear: () => setOnlyDeals(false) }] : [])
@@ -158,7 +160,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
             onChange={(e) => setMaxPrice(e.target.value === '' ? null : Number(e.target.value))}
             aria-label="أقصى سعر"
           />
-          <span className="xs muted">ر.س</span>
+          <span className="xs muted">ر.ي</span>
         </div>
         <div className="chip-row" style={{ marginTop: 8 }}>
           {[100, 300, 1000, 3000].map((v) => (
@@ -304,53 +306,100 @@ export function Listing({ mode, dept, sub, leaf, query }) {
 /* All categories page                                                 */
 /* ------------------------------------------------------------------ */
 export function CategoriesPage() {
+  const catalogRevision = useCatalog()
+  const departments = useMemo(() => DEPARTMENTS.map((d, index) => ({ ...d, enabled: true, order: d.order ?? index * 10 })), [catalogRevision])
+  const [activeSlug, setActiveSlug] = useState(() => departments[0]?.slug || '')
+  const activeDepartment = departments.find((d) => d.slug === activeSlug) || departments[0]
+  const productCounts = useMemo(() => PRODUCTS.reduce((counts, product) => {
+    counts[product.dept] = (counts[product.dept] || 0) + 1
+    return counts
+  }, {}), [catalogRevision])
+
   return (
     <div className="page-pad">
       <div className="container">
         <Crumbs items={[{ label: 'الرئيسية', to: '/' }, { label: 'كل الأقسام' }]} />
-        <h1 style={{ fontSize: 24, margin: '10px 0 4px' }}>كل الأقسام</h1>
-        <p className="small muted mb-3">{DEPARTMENTS.length} قسم رئيسي — و{DEPARTMENTS.reduce((n, d) => n + d.subs.length, 0)} قسم فرعي — و{DEPARTMENTS.reduce((n, d) => n + d.subs.reduce((m, s) => m + s.children.length, 0), 0)} تصنيف فرعي</p>
-
-        <div className="cat-grid">
-          {DEPARTMENTS.map((d) => (
-            <Link to={'/c/' + d.slug} className="cat-card" key={d.slug}>
-              <div className="cc-art" style={{ background: 'linear-gradient(150deg,#f6f7fb,#e9ebf3)' }}>{d.emoji}</div>
-              <div className="cc-body">
-                <strong>{d.name}</strong>
-                <small>{d.subs.length} أقسام فرعية · {PRODUCTS.filter((p) => p.dept === d.slug).length} منتج</small>
-              </div>
-            </Link>
-          ))}
+        <div className="cat-browser-heading">
+          <div>
+            <p className="cat-browser-kicker">اكتشف تشكيلتنا</p>
+            <h1>تسوّق حسب القسم</h1>
+            <p className="small muted">اختر قسماً رئيسياً لتظهر فروعه وتصنيفاته هنا.</p>
+          </div>
+          <span className="cat-browser-count">{departments.length} قسماً</span>
         </div>
 
-        <div className="mt-4">
-          {DEPARTMENTS.map((d) => (
-            <div className="panel pad mb-3" key={d.slug} id={'cat-' + d.slug}>
-              <div className="row between wrap mb-2">
-                <strong style={{ fontSize: 16 }}>{d.emoji} {d.name}</strong>
-                <Link to={'/c/' + d.slug} className="see-all">تصفح القسم <I.ChevronLeft width="13" height="13" /></Link>
-              </div>
-              <div className="mega-cols" style={{ columns: 3 }}>
-                {d.subs.map((s) => (
-                  <div className="mega-group" key={s.slug}>
-                    <h5><Link to={`/c/${d.slug}/${s.slug}`}>{s.name}</Link></h5>
-                    <ul>
-                      {s.children.map((c) => (
-                        <li key={c}><Link to={`/c/${d.slug}/${s.slug}/${encodeURIComponent(c)}`}>{c}</Link></li>
-                      ))}
-                    </ul>
-                  </div>
+        {activeDepartment ? (
+          <div className="cat-browser">
+            <aside className="cat-browser-sidebar" aria-label="الأقسام الرئيسية">
+              <div className="cat-browser-sidebar-title">الأقسام</div>
+              <div className="cat-browser-departments" role="group" aria-label="اختر قسماً رئيسياً">
+                {departments.map((d) => (
+                  <button
+                    type="button"
+                    key={d.slug}
+                    aria-pressed={d.slug === activeDepartment.slug}
+                    className={'cat-department-tab' + (d.slug === activeDepartment.slug ? ' is-active' : '')}
+                    onClick={() => setActiveSlug(d.slug)}
+                  >
+                    <span className="cat-department-icon" aria-hidden="true">{d.emoji}</span>
+                    <span className="cat-department-name">{d.name}</span>
+                    <span className="cat-department-count">{d.subs.length}</span>
+                  </button>
                 ))}
               </div>
-            </div>
-          ))}
-        </div>
+            </aside>
+
+            <section className="cat-browser-content" aria-label={`فروع ${activeDepartment.name}`}>
+              <div className="cat-browser-content-head">
+                <div>
+                  <p className="cat-browser-kicker">تصفح الفروع</p>
+                  <h2><span aria-hidden="true">{activeDepartment.emoji}</span> {activeDepartment.name}</h2>
+                  <p className="small muted">{activeDepartment.subs.length} فرعاً · {productCounts[activeDepartment.slug] || 0} منتجاً في هذا القسم</p>
+                </div>
+                <Link to={'/c/' + activeDepartment.slug} className="cat-browser-all-link">
+                  كل منتجات القسم <I.ChevronLeft width="14" height="14" />
+                </Link>
+              </div>
+
+              <div className="cat-browse-grid">
+                {activeDepartment.subs.map((sub) => (
+                  <article className="cat-browse-card" key={sub.slug}>
+                    <Link to={`/c/${activeDepartment.slug}/${sub.slug}`} className="cat-browse-card-head">
+                      <span className="cat-browse-art" data-tone={sub.tone} aria-hidden="true">{sub.emoji}</span>
+                      <span className="cat-browse-title-wrap">
+                        <strong>{sub.name}</strong>
+                        <small>{sub.children.length} تصنيفات</small>
+                      </span>
+                      <I.ChevronLeft width="15" height="15" />
+                    </Link>
+                    {sub.children.length > 0 && (
+                      <div className="cat-browse-children" aria-label={`تصنيفات ${sub.name}`}>
+                        {sub.children.map((child) => (
+                          <Link key={child} to={`/c/${activeDepartment.slug}/${sub.slug}/${encodeURIComponent(child)}`}>
+                            {child}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <div className="empty cat-browser-empty">
+            <div className="e-ico">🗂️</div>
+            <h3>لا توجد أقسام مفعّلة حالياً</h3>
+            <p>يمكن تفعيل الأقسام من لوحة الإدارة.</p>
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
 export function BrandPage({ name }) {
+  useCatalog()
   const list = brandProducts(name)
   return (
     <div className="page-pad">

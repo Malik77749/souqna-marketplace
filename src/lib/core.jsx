@@ -71,8 +71,8 @@ export function Link({ to, children, className, onClick, ...rest }) {
 }
 
 /* ------------------------------------------------------------------
-   Persistent shop store: cart, wishlist, recently viewed, orders,
-   address, category overrides (admin). All persisted to localStorage.
+   Persistent customer store: cart, wishlist, recently viewed, orders,
+   address and coupon. No admin roles or controls live in this store.
    ------------------------------------------------------------------ */
 const StoreCtx = createContext(null)
 const KEY = 'souqna.v1'
@@ -82,9 +82,8 @@ const EMPTY = {
   wishlist: [],      // [productId]
   viewed: [],        // [productId] most recent first
   orders: [],        // [{id, date, items, total, address, payment, status}]
-  address: { city: 'الرياض', district: '', street: '', phone: '', name: '' },
+  address: { city: 'صنعاء', district: '', street: '', phone: '', name: '' },
   coupon: null,
-  catOverrides: {},  // {slug: {enabled:boolean, order:number}}
   user: { name: 'زائر', phone: '' }
 }
 
@@ -93,7 +92,23 @@ function load() {
     const raw = localStorage.getItem(KEY)
     if (!raw) return { ...EMPTY }
     const saved = JSON.parse(raw)
-    return { ...EMPTY, ...saved }
+    const { catOverrides: _legacyAdminOverrides, ...customerState } = saved || {}
+    const restored = { ...EMPTY, ...customerState }
+    const yemenCities = new Set(['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'سيئون', 'مأرب', 'شبوة'])
+    if (restored.address && !yemenCities.has(restored.address.city)) restored.address = { ...restored.address, city: 'صنعاء' }
+    if (!['SOUQ10', 'YEMEN20', 'FREESHIP'].includes(restored.coupon)) restored.coupon = null
+    const migrateProductId = (id) => id === 'thobe-white-saudi' ? 'thobe-white-classic' : id
+    restored.cart = (restored.cart || []).map((line) => {
+      const oldPrefix = 'thobe-white-saudi|'
+      const sig = typeof line.sig === 'string' && line.sig.startsWith(oldPrefix)
+        ? `thobe-white-classic${line.sig.slice('thobe-white-saudi'.length)}`
+        : line.sig
+      return { ...line, id: migrateProductId(line.id), sig }
+    })
+    restored.wishlist = (restored.wishlist || []).map(migrateProductId)
+    restored.viewed = (restored.viewed || []).map(migrateProductId)
+    restored.orders = (restored.orders || []).map((order) => ({ ...order, items: (order.items || []).map((item) => ({ ...item, id: migrateProductId(item.id) })) }))
+    return restored
   } catch {
     return { ...EMPTY }
   }
@@ -165,22 +180,19 @@ export function StoreProvider({ children }) {
     return entry
   }, [])
 
-  const setAddress = useCallback((address) => setState((s) => ({ ...s, address })), [])
+  const setAddress = useCallback((address) => setState((s) => ({
+    ...s,
+    address,
+    user: { ...s.user, name: address.name || 'زائر', phone: address.phone || '' }
+  })), [])
   const setCoupon = useCallback((coupon) => setState((s) => ({ ...s, coupon })), [])
-  const setCatOverride = useCallback((slug, patch) => {
-    setState((s) => ({
-      ...s,
-      catOverrides: { ...s.catOverrides, [slug]: { ...(s.catOverrides[slug] || {}), ...patch } }
-    }))
-  }, [])
-
   const value = useMemo(() => ({
     ...state,
     cartCount: state.cart.reduce((n, l) => n + l.qty, 0),
     toast,
     addToCart, setQty, removeLine, clearCart, toggleWish, markViewed,
-    placeOrder, setAddress, setCoupon, setCatOverride
-  }), [state, toast, addToCart, setQty, removeLine, clearCart, toggleWish, markViewed, placeOrder, setAddress, setCoupon, setCatOverride])
+    placeOrder, setAddress, setCoupon
+  }), [state, toast, addToCart, setQty, removeLine, clearCart, toggleWish, markViewed, placeOrder, setAddress, setCoupon])
 
   return (
     <StoreCtx.Provider value={value}>
@@ -204,5 +216,5 @@ export function useStore() {
 }
 
 /* small helpers */
-export const sar = (n) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n)
+export const formatAmount = (n) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(n) || 0)
 export const discountPct = (now, old) => (old && old > now ? Math.round(((old - now) / old) * 100) : 0)

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, sar, useStore, useRouter } from '../lib/core.jsx'
+import { Link, formatAmount, useStore, useRouter } from '../lib/core.jsx'
 import { productById, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
@@ -9,11 +9,12 @@ import { placeOrder as dbPlaceOrder } from '../lib/db.js'
 
 const COUPONS = {
   SOUQ10: { type: 'pct', value: 10, min: 0, label: 'خصم 10%' },
-  ARB20: { type: 'amt', value: 80, min: 500, label: 'خصم 80 ر.س' },
+  YEMEN20: { type: 'amt', value: 80, min: 500, label: 'خصم 80 ر.ي' },
   FREESHIP: { type: 'ship', value: 15, min: 0, label: 'توصيل مجاني' }
 }
 
 export function useTotals() {
+  useCatalog()
   const { cart, coupon } = useStore()
   const lines = cart.map((l) => ({ ...l, product: productById(l.id) })).filter((l) => l.product)
   const subtotal = lines.reduce((n, l) => n + l.product.price * l.qty, 0)
@@ -30,9 +31,8 @@ export function useTotals() {
       if (c.type === 'ship') shipping = 0
     }
   }
-  const vat = Math.round((subtotal - discount) * 0.15)
   const total = Math.max(0, subtotal - discount + shipping)
-  return { lines, subtotal, savings, shipping, discount, vat, total, count: lines.reduce((n, l) => n + l.qty, 0) }
+  return { lines, subtotal, savings, shipping, discount, total, count: lines.reduce((n, l) => n + l.qty, 0) }
 }
 
 /* ------------------------------------------------------------------ */
@@ -46,7 +46,7 @@ export function Cart() {
   const apply = () => {
     const key = code.trim().toUpperCase()
     if (!COUPONS[key]) { toast('كود الخصم غير صحيح', '⚠️'); return }
-    if (key === 'ARB20' && subtotal < 500) { toast('الكود يتطلب حد أدنى 500 ر.س', '⚠️'); return }
+    if (key === 'YEMEN20' && subtotal < 500) { toast('الكود يتطلب حداً أدنى 500 ر.ي', '⚠️'); return }
     setCoupon(key)
     toast(`تم تطبيق ${COUPONS[key].label}`, '✓')
   }
@@ -104,7 +104,7 @@ export function Cart() {
                       <span>{l.qty}</span>
                       <button onClick={() => setQty(l.sig, Math.min(l.product.stock || 10, l.qty + 1))} aria-label="زيادة">+</button>
                     </div>
-                    <span className="ci-price">{sar(l.product.price * l.qty)} ر.س</span>
+                    <span className="ci-price">{formatAmount(l.product.price * l.qty)} ر.ي</span>
                     <button className="ci-remove" onClick={() => removeLine(l.sig)}>إزالة</button>
                   </div>
                 </div>
@@ -114,24 +114,23 @@ export function Cart() {
 
           <aside className="summary">
             <h3 style={{ fontSize: 15, marginBottom: 10 }}>ملخص الطلب</h3>
-            <div className="sum-line"><span>المجموع الفرعي ({count} منتج)</span><span>{sar(subtotal)} ر.س</span></div>
-            {savings > 0 && <div className="sum-line" style={{ color: 'var(--green)' }}><span>وفّرت</span><span>−{sar(savings)} ر.س</span></div>}
-            <div className="sum-line"><span>التوصيل</span><span className={shipping === 0 ? 'free' : ''}>{shipping === 0 ? 'مجاني' : sar(shipping) + ' ر.س'}</span></div>
-            {discount > 0 && <div className="sum-line" style={{ color: 'var(--red)' }}><span>خصم الكود ({coupon})</span><span>−{sar(discount)} ر.س</span></div>}
-            <div className="sum-line"><span className="muted xs">ضريبة القيمة المضافة (مشمولة)</span><span className="muted xs">{sar(vat)} ر.س</span></div>
+            <div className="sum-line"><span>المجموع الفرعي ({count} منتج)</span><span>{formatAmount(subtotal)} ر.ي</span></div>
+            {savings > 0 && <div className="sum-line" style={{ color: 'var(--green)' }}><span>وفّرت</span><span>−{formatAmount(savings)} ر.ي</span></div>}
+            <div className="sum-line"><span>التوصيل</span><span className={shipping === 0 ? 'free' : ''}>{shipping === 0 ? 'مجاني' : formatAmount(shipping) + ' ر.ي'}</span></div>
+            {discount > 0 && <div className="sum-line" style={{ color: 'var(--red)' }}><span>خصم الكود ({coupon})</span><span>−{formatAmount(discount)} ر.ي</span></div>}
 
             <div className="coupon-row">
               <input placeholder="كود الخصم (SOUQ10)" value={code} onChange={(e) => setCode(e.target.value)} aria-label="كود الخصم" />
               <button onClick={apply}>تطبيق</button>
             </div>
             {coupon && <div className="coupon-ok">✓ تم تطبيق {COUPONS[coupon]?.label}</div>}
-            {!coupon && <div className="xs muted">أكواد متاحة: SOUQ10 · ARB20 · FREESHIP</div>}
+            {!coupon && <div className="xs muted">أكواد متاحة: SOUQ10 · YEMEN20 · FREESHIP</div>}
 
-            <div className="sum-line total"><span>الإجمالي</span><span>{sar(total)} ر.س</span></div>
+            <div className="sum-line total"><span>الإجمالي</span><span>{formatAmount(total)} ر.ي</span></div>
             <Link to="/checkout" className="btn btn-primary btn-block mt-2">إتمام الطلب</Link>
             <Link to="/" className="btn btn-ghost btn-block mt-1">متابعة التسوق</Link>
             <div className="row mt-2" style={{ gap: 10, justifyContent: 'center', opacity: .8 }}>
-              <I.Shield width="15" height="15" /> <span className="xs">دفع آمن ومشفّر</span>
+              <I.Shield width="15" height="15" /> <span className="xs">لا تُحصّل هذه النسخة أي مبالغ</span>
             </div>
           </aside>
         </div>
@@ -144,6 +143,7 @@ export function Cart() {
 /* Wishlist                                                            */
 /* ------------------------------------------------------------------ */
 export function Wishlist() {
+  useCatalog()
   const { wishlist, addToCart, toggleWish } = useStore()
   const items = wishlist.map(productById).filter(Boolean)
   return (
@@ -188,8 +188,8 @@ export function Checkout() {
   const { navigate } = useRouter()
   const { lines, subtotal, shipping, discount, total, count } = useTotals()
   const [step, setStep] = useState(1)
-  const [pay, setPay] = useState('mada')
-  const [form, setForm] = useState({ name: address.name || '', phone: address.phone || '', city: address.city || 'الرياض', district: address.district || '', street: address.street || '', notes: '' })
+  const [pay, setPay] = useState('cod')
+  const [form, setForm] = useState({ name: address.name || '', phone: address.phone || '', city: address.city || 'صنعاء', district: address.district || '', street: address.street || '', notes: '' })
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
   if (lines.length === 0) {
@@ -254,19 +254,19 @@ export function Checkout() {
               <div className="form-card">
                 <h3 style={{ fontSize: 15, marginBottom: 12 }}>عنوان التوصيل</h3>
                 <div className="form-row two">
-                  <div className="field"><label>الاسم الكامل</label><input value={form.name} onChange={set('name')} placeholder="محمد العتيبي" /></div>
-                  <div className="field"><label>رقم الجوال</label><input value={form.phone} onChange={set('phone')} placeholder="05xxxxxxxx" inputMode="tel" /></div>
+                  <div className="field"><label>الاسم الكامل</label><input value={form.name} onChange={set('name')} placeholder="محمد سعيد" /></div>
+                  <div className="field"><label>رقم الجوال</label><input value={form.phone} onChange={set('phone')} placeholder="771234567" inputMode="tel" /></div>
                 </div>
                 <div className="form-row two">
                   <div className="field">
                     <label>المدينة</label>
                     <select value={form.city} onChange={set('city')}>
-                      {['الرياض', 'جدة', 'الدمام', 'مكة المكرمة', 'المدينة المنورة', 'الخبر', 'أبها', 'تبوك', 'بريدة', 'جيزان'].map((c) => <option key={c}>{c}</option>)}
+                      {['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'سيئون', 'مأرب', 'شبوة'].map((c) => <option key={c}>{c}</option>)}
                     </select>
                   </div>
-                  <div className="field"><label>الحي</label><input value={form.district} onChange={set('district')} placeholder="حي النخيل" /></div>
+                  <div className="field"><label>الحي</label><input value={form.district} onChange={set('district')} placeholder="الحي أو المنطقة" /></div>
                 </div>
-                <div className="form-row"><div className="field"><label>العنوان التفصيلي</label><input value={form.street} onChange={set('street')} placeholder="شارع الأمير سلطان، مبنى 12، شقة 3" /></div></div>
+                <div className="form-row"><div className="field"><label>العنوان التفصيلي</label><input value={form.street} onChange={set('street')} placeholder="اسم الشارع، رقم المبنى، الشقة" /></div></div>
                 <div className="form-row"><div className="field"><label>ملاحظات للمندوب (اختياري)</label><textarea value={form.notes} onChange={set('notes')} placeholder="اتصل عند الوصول" /></div></div>
                 <button className="btn btn-primary" onClick={() => { if (validate()) setStep(2) }}>متابعة إلى الدفع</button>
               </div>
@@ -275,24 +275,15 @@ export function Checkout() {
             {step === 2 && (
               <div className="form-card">
                 <h3 style={{ fontSize: 15, marginBottom: 12 }}>طريقة الدفع</h3>
+                <p className="small muted">هذه محاكاة للطلب فقط؛ لا تُدخل بيانات بطاقة ولن يتم خصم أي مبلغ.</p>
                 {[
-                  ['mada', 'بطاقة مدى', '🏦'],
-                  ['visa', 'فيزا / ماستركارد', '💳'],
-                  ['applepay', 'Apple Pay', ''],
-                  ['tabby', 'تابي — 4 دفعات بدون فوائد', '🟩'],
-                  ['cod', 'الدفع عند الاستلام (+15 ر.س)', '💵']
+                  ['cod', 'الدفع عند الاستلام (تجريبي)', '💵']
                 ].map(([k, label, ico]) => (
                   <label className={'pay-opt' + (pay === k ? ' on' : '')} key={k}>
                     <input type="radio" name="pay" checked={pay === k} onChange={() => setPay(k)} />
                     <span style={{ fontSize: 18 }}>{ico}</span> {label}
                   </label>
-                ))}
-                {pay !== 'cod' && (
-                  <div className="form-row two mt-2">
-                    <div className="field"><label>رقم البطاقة</label><input placeholder="4242 4242 4242 4242" inputMode="numeric" /></div>
-                    <div className="field"><label>تاريخ الانتهاء / CVV</label><input placeholder="12/28 · 123" /></div>
-                  </div>
-                )}
+                  ))}
                 <div className="row mt-2" style={{ gap: 8 }}>
                   <button className="btn btn-ghost" onClick={() => setStep(1)}>رجوع</button>
                   <button className="btn btn-primary grow" onClick={() => setStep(3)}>مراجعة الطلب</button>
@@ -310,19 +301,19 @@ export function Checkout() {
                 </div>
                 <div className="seller-box mb-2">
                   <b>طريقة الدفع</b>
-                  <span className="small">{({ mada: 'بطاقة مدى', visa: 'فيزا / ماستركارد', applepay: 'Apple Pay', tabby: 'تابي — 4 دفعات', cod: 'الدفع عند الاستلام' })[pay]}</span>
+                  <span className="small">{({ cod: 'الدفع عند الاستلام (تجريبي)' })[pay]}</span>
                 </div>
                 {lines.map((l) => (
                   <div className="row" key={l.sig} style={{ gap: 10, padding: '8px 0', borderBottom: '1px solid var(--line-2)' }}>
                     <div style={{ width: 44, height: 44, borderRadius: 8, overflow: 'hidden', flex: 'none' }}><Art emoji={l.product.emoji} tone={l.product.tone} /></div>
                     <span className="small grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.product.title}</span>
                     <span className="small bold">×{l.qty}</span>
-                    <span className="small bold">{sar(l.product.price * l.qty)}</span>
+                    <span className="small bold">{formatAmount(l.product.price * l.qty)}</span>
                   </div>
                 ))}
                 <div className="row mt-2" style={{ gap: 8 }}>
                   <button className="btn btn-ghost" onClick={() => setStep(2)}>رجوع</button>
-                  <button className="btn btn-primary grow" onClick={confirm}>تأكيد الطلب — {sar(total)} ر.س</button>
+                  <button className="btn btn-primary grow" onClick={confirm}>تأكيد الطلب — {formatAmount(total)} ر.ي</button>
                 </div>
               </div>
             )}
@@ -330,10 +321,10 @@ export function Checkout() {
 
           <aside className="summary">
             <h3 style={{ fontSize: 15, marginBottom: 10 }}>ملخص ({count})</h3>
-            <div className="sum-line"><span>المجموع الفرعي</span><span>{sar(subtotal)} ر.س</span></div>
-            <div className="sum-line"><span>التوصيل</span><span className={shipping === 0 ? 'free' : ''}>{shipping === 0 ? 'مجاني' : sar(shipping) + ' ر.س'}</span></div>
-            {discount > 0 && <div className="sum-line" style={{ color: 'var(--red)' }}><span>خصم</span><span>−{sar(discount)}</span></div>}
-            <div className="sum-line total"><span>الإجمالي</span><span>{sar(total)} ر.س</span></div>
+            <div className="sum-line"><span>المجموع الفرعي</span><span>{formatAmount(subtotal)} ر.ي</span></div>
+            <div className="sum-line"><span>التوصيل</span><span className={shipping === 0 ? 'free' : ''}>{shipping === 0 ? 'مجاني' : formatAmount(shipping) + ' ر.ي'}</span></div>
+            {discount > 0 && <div className="sum-line" style={{ color: 'var(--red)' }}><span>خصم</span><span>−{formatAmount(discount)}</span></div>}
+            <div className="sum-line total"><span>الإجمالي</span><span>{formatAmount(total)} ر.ي</span></div>
             <p className="xs muted mt-2">بتأكيدك للطلب أنت توافق على الشروط والأحكام وسياسة الإرجاع.</p>
           </aside>
         </div>
@@ -353,13 +344,13 @@ export function OrderSuccess({ id }) {
       <div className="success-wrap">
         <div className="success-ring">✓</div>
         <h1 style={{ fontSize: 24 }}>تم استلام طلبك بنجاح!</h1>
-        <p className="muted mt-1">شكراً لثقتك بسوقنا — سنبدأ بتجهيز طلبك فوراً.</p>
+        <p className="muted mt-1">تم تسجيل طلب تجريبي على هذا الجهاز فقط؛ لن يُرسل إلى متجر أو شركة توصيل.</p>
 
         {order && (
           <div className="form-card mt-3" style={{ textAlign: 'right' }}>
             <div className="row between wrap">
               <div><span className="xs muted">رقم الطلب</span><div className="bold">{order.id}</div></div>
-              <div><span className="xs muted">الإجمالي</span><div className="bold">{sar(order.total)} ر.س</div></div>
+              <div><span className="xs muted">الإجمالي</span><div className="bold">{formatAmount(order.total)} ر.ي</div></div>
               <div><span className="xs muted">الحالة</span><div className="pill-note">{order.status}</div></div>
             </div>
             <div className="divider" />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
+import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
 import * as I from './Icons.jsx'
 
 /* ------------------------------------------------------------------ */
@@ -31,6 +31,7 @@ export function ProductCard({ p, rail = false, compact = false }) {
     <article className={'pcard' + (rail ? ' rail-card' : '') + (p.stock === 0 ? ' pcard-oos' : '')}>
       <Link to={'/p/' + p.id} className="pcard-media" aria-label={p.title}>
         <Art emoji={p.emoji} tone={p.tone} />
+        {p.imageUrl && <img src={p.imageUrl} alt={p.title} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
         <div className="pcard-badges">
           {off > 0 && <span className="badge deal">خصم {off}%</span>}
           {badgeText && <span className={'badge ' + p.badge}>{badgeText}</span>}
@@ -67,8 +68,8 @@ export function ProductCard({ p, rail = false, compact = false }) {
         )}
 
         <div className="pcard-price">
-          <span className="price-now">{sar(p.price)} <span className="cur">ر.س</span></span>
-          {p.oldPrice > p.price && <s className="price-old">{sar(p.oldPrice)}</s>}
+          <span className="price-now">{formatAmount(p.price)} <span className="cur">ر.ي</span></span>
+          {p.oldPrice > p.price && <s className="price-old">{formatAmount(p.oldPrice)}</s>}
         </div>
 
         {!compact && (

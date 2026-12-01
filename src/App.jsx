@@ -26,6 +26,32 @@ function NotFound() {
   )
 }
 
+class RouteErrorBoundary extends React.Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error, info) {
+    console.error('Souqna route render error:', error, info.componentStack)
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="container page-pad" role="alert">
+        <div className="empty mt-4">
+          <div className="e-ico">⚠️</div>
+          <h3>تعذر عرض هذه الصفحة</h3>
+          <p>أعد تحميل الصفحة، أو ارجع إلى الرئيسية وتابع التصفح.</p>
+          <button className="btn btn-primary" onClick={() => window.location.reload()}>إعادة تحميل</button>
+        </div>
+      </div>
+    )
+  }
+}
+
 function Routes() {
   const { path, query } = useRouter()
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
@@ -74,5 +100,16 @@ export default function App() {
         </StoreProvider>
       </AuthProvider>
     </RouterProvider>
+  )
+}
+
+function RouteContent() {
+  const { path } = useRouter()
+  return (
+    <main id="main">
+      <RouteErrorBoundary key={path}>
+        <Routes />
+      </RouteErrorBoundary>
+    </main>
   )
 }

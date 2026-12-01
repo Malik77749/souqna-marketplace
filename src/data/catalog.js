@@ -1,11 +1,11 @@
 /* ============================================================
-   سوقنا — Catalog data (taxonomy modelled on noon Saudi Arabia)
+   سوقنا — Catalog data for a Yemen-focused marketplace demo
    Departments → Subcategories → Third-level branches
    ============================================================ */
 
 const S = (slug, name, emoji, tone, children = []) => ({ slug, name, emoji, tone, children })
 
-export const DEPARTMENTS = [
+const STATIC_DEPARTMENTS = [
   {
     slug: 'electronics', name: 'الإلكترونيات والموبايلات', emoji: '📱', tone: 'blue',
     subs: [
@@ -294,7 +294,7 @@ const RAW = [
   ['men-chino', 'بنطال شينو قماش - بيج', 'Calvin Klein', 'men', 'men-pants', 169, 249, 4.3, 320, { e: '👖', tone: 'sand', sold: 640 }],
   ['men-sneaker-air', 'سنيكرز رجالي رياضية خفيفة - أبيض', 'Nike', 'men', 'men-shoes', 349, 449, 4.7, 1240, { e: '👟', tone: 'blue', express: 1, badge: 'bestseller', sold: 2600, size: '42' }],
   ['men-formal-shoe', 'حذاء رجالي رسمي جلد طبيعي - أسود', 'Calvin Klein', 'men', 'men-shoes', 399, 549, 4.4, 280, { e: '👞', tone: 'slate', sold: 460 }],
-  ['thobe-white-saudi', 'ثوب سعودي قطن صيفي - أبيض', 'Home Box', 'men', 'men-traditional', 149, 219, 4.5, 1600, { e: '🧕', tone: 'sand', express: 1, sold: 3400, size: '56' }],
+  ['thobe-white-classic', 'ثوب قطني صيفي رجالي - أبيض', 'Home Box', 'men', 'men-traditional', 149, 219, 4.5, 1600, { e: '🧕', tone: 'sand', express: 1, sold: 3400, size: '56' }],
   ['shemagh-premium', 'شماغ فاخر مخطط - أحمر', 'Home Box', 'men', 'men-traditional', 79, 119, 4.6, 890, { e: '🧣', tone: 'red', express: 1, sold: 2400 }],
   ['men-leather-wallet', 'محفظة جلد طبيعي رجالية - بني', 'Fossil', 'men', 'men-accessories', 129, 199, 4.5, 512, { e: '👝', tone: 'sand', sold: 1300 }],
   ['men-belt-leather', 'حزام جلد طبيعي بإبزيم معدني', 'Fossil', 'men', 'men-accessories', 89, 139, 4.3, 380, { e: '🩳', tone: 'slate', sold: 920 }],
@@ -377,9 +377,9 @@ const RAW = [
   ['cat-litter-10l', 'رمل قطط متكتل 10 لتر', 'Home Box', 'pet', 'pet-accessories', 39, 59, 4.2, 640, { e: '🐾', tone: 'teal', sold: 1800 }]
 ]
 
-const TONE_BY_DEPT = DEPARTMENTS.reduce((acc, d) => ({ ...acc, [d.slug]: d.tone }), {})
+const TONE_BY_DEPT = STATIC_DEPARTMENTS.reduce((acc, d) => ({ ...acc, [d.slug]: d.tone }), {})
 
-export const PRODUCTS = RAW.map((r, i) => {
+const STATIC_PRODUCTS = RAW.map((r, i) => {
   const [id, title, brand, dept, sub, price, oldPrice, rating, reviews, o = {}] = r
   return {
     id,
@@ -399,10 +399,20 @@ export const PRODUCTS = RAW.map((r, i) => {
     colors: o.colors || null,
     size: o.size || null,
     stock: o.stock ?? 15,
-    seller: ['سوقنا مول', 'متجر الرياض', 'نون بارتنر', 'الخليج للتجارة'][i % 4],
+    seller: ['سوقنا اليمني', 'متجر صنعاء', 'متجر عدن', 'متجر محلي'][i % 4],
     sku: 'SQ-' + String(1000 + i)
   }
 })
+
+export let DEPARTMENTS = STATIC_DEPARTMENTS
+export let PRODUCTS = STATIC_PRODUCTS
+export let BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter((b) => PRODUCTS.some((p) => p.brand === b))
+
+export function setLiveCatalog({ products, departments }) {
+  PRODUCTS = products?.length ? products : STATIC_PRODUCTS
+  DEPARTMENTS = departments?.length ? departments : STATIC_DEPARTMENTS
+  BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter((b) => PRODUCTS.some((p) => p.brand === b))
+}
 
 /* helpers */
 export const deptBySlug = (s) => DEPARTMENTS.find((d) => d.slug === s)
@@ -452,10 +462,6 @@ export const bestSellers = (n = 10) => [...PRODUCTS].sort((a, b) => b.sold - a.s
 export const newest = (n = 10) => [...PRODUCTS].slice(-n).reverse()
 export const topRated = (n = 10) => [...PRODUCTS].sort((a, b) => b.rating - a.rating).slice(0, n)
 export const onOffer = () => PRODUCTS.filter((p) => p.oldPrice > p.price)
-
-export const BRAND_LIST = [...new Set([...BRANDS, ...PRODUCTS.map((p) => p.brand)])].filter(
-  (b) => PRODUCTS.some((p) => p.brand === b)
-)
 
 export function brandProducts(name) {
   return PRODUCTS.filter((p) => p.brand.toLowerCase() === name.toLowerCase())

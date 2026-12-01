@@ -8,6 +8,9 @@ export default defineConfig({
   build: {
     outDir: 'docs',
     emptyOutDir: true,
-    sourcemap: false
+    sourcemap: false,
+    rollupOptions: {
+      input: ['index.html', 'admin/index.html']
+    }
   }
 })
