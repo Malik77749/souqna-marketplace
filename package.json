@@ -6,7 +6,7 @@
   "packageManager": "npm@10.9.9",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/postbuild.mjs",
     "build:firebase": "vite build --base=/ --outDir firebase-public",
     "preview": "vite preview --port 4173"
   },
