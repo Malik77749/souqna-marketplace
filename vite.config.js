@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Deployed to https://<user>.github.io/souqna-marketplace/
+// Served by Firebase Hosting at https://souqna-market.web.app/ (root path)
 export default defineConfig({
   plugins: [react()],
-  base: '/souqna-marketplace/',
+  base: process.env.VITE_BASE || '/',
   build: {
     outDir: 'docs',
     emptyOutDir: true,

@@ -4,6 +4,8 @@ import { productById, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
+import { useAuth } from '../lib/auth.jsx'
+import { placeOrder as dbPlaceOrder } from '../lib/db.js'
 
 const COUPONS = {
   SOUQ10: { type: 'pct', value: 10, min: 0, label: 'خصم 10%' },
@@ -182,6 +184,7 @@ export function Wishlist() {
 /* ------------------------------------------------------------------ */
 export function Checkout() {
   const { address, setAddress, placeOrder, toast } = useStore()
+  const { user, profile } = useAuth()
   const { navigate } = useRouter()
   const { lines, subtotal, shipping, discount, total, count } = useTotals()
   const [step, setStep] = useState(1)
@@ -210,8 +213,9 @@ export function Checkout() {
     return true
   }
 
-  const confirm = () => {
+  const confirm = async () => {
     if (!validate()) return
+    if (!user) { toast('سجّل الدخول أولاً لإتمام الطلب', '🔐'); navigate('/me'); return }
     setAddress(form)
     const order = placeOrder({
       items: lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, emoji: l.product.emoji, tone: l.product.tone, color: l.color, size: l.size })),
@@ -220,6 +224,15 @@ export function Checkout() {
       address: form,
       payment: pay
     })
+    try {
+      const storeIds = [...new Set(lines.map((l) => l.product.storeId).filter(Boolean))]
+      const merchantIds = [...new Set(lines.map((l) => l.product.ownerId).filter(Boolean))]
+      await dbPlaceOrder({
+        uid: user.uid, buyerName: form.name, buyerEmail: user.email || '', buyerPhone: form.phone,
+        items: lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, storeId: l.product.storeId || null, storeName: l.product.storeName || null, merchantId: l.product.ownerId || null })),
+        storeIds, merchantIds, subtotal, shipping, total, address: form, payment: pay
+      })
+    } catch (e) { toast('تعذّر إرسال الطلب لقاعدة البيانات: ' + (e?.code || e?.message || ''), '⚠️') }
     navigate('/order-success/' + order.id)
   }
 

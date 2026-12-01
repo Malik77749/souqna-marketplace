@@ -6,6 +6,7 @@ import {
 } from '../data/catalog.js'
 import { ProductCard, GridSkeleton } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
+import { listProducts } from '../lib/db.js'
 import * as I from '../components/Icons.jsx'
 
 /* ------------------------------------------------------------------ */
@@ -21,22 +22,47 @@ export function Listing({ mode, dept, sub, leaf, query }) {
   const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  /* live catalogue from Firestore (merchant products approved by admin) */
+  const [live, setLive] = useState([])
+  useEffect(() => {
+    listProducts({ max: 200 })
+      .then((ps) => setLive(ps.map((p) => ({
+        tone: p.tone || 'slate', emoji: p.emoji || '🛍️', rating: p.rating || 4.5, reviews: p.reviews || 0,
+        sold: p.sold || 0, size: (p.sizes || [])[0] || null, seller: p.storeName, image: p.image || '', ...p
+      }))))
+      .catch(() => {})
+  }, [])
+
+  /* one de-duplicated catalogue: Firestore docs win over the built-in seed */
+  const ALL = useMemo(() => {
+    const m = new Map()
+    PRODUCTS.forEach((p) => m.set(p.id, p))
+    live.forEach((p) => m.set(p.id, p))
+    return [...m.values()]
+  }, [live])
+
   const deptObj = dept ? deptBySlug(dept) : null
   const subObj = dept && sub ? subBySlug(dept, sub) : null
 
   const base = useMemo(() => {
-    if (mode === 'search') return searchProducts(query)
+    const q = (query || '').trim()
+    if (mode === 'search') {
+      const m = new Map()
+      searchProducts(query).forEach((p) => m.set(p.id, p))
+      live.forEach((p) => m.set(p.id, p))
+      return [...m.values()].filter((p) => ((p.title || '') + ' ' + (p.brand || '') + ' ' + (p.storeName || '')).toLowerCase().includes(q.toLowerCase()))
+    }
     if (mode === 'offers') return onOffer()
     if (mode === 'best') return bestSellers(60)
     if (mode === 'new') return newest(60)
     if (mode === 'recommended') return topRated(60)
     if (mode === 'brand') return brandProducts(query)
-    let list = PRODUCTS
+    let list = ALL
     if (dept) list = list.filter((p) => p.dept === dept)
     if (sub) list = list.filter((p) => p.sub === sub)
     if (leaf) list = list.filter((p) => p.title.includes(leaf) || p.sub === sub || p.brand.includes(leaf))
     return list
-  }, [mode, dept, sub, leaf, query])
+  }, [mode, dept, sub, leaf, query, ALL])
 
   /* reset filters when the target changes */
   useEffect(() => {
@@ -44,7 +70,7 @@ export function Listing({ mode, dept, sub, leaf, query }) {
     setLoading(true)
     const t = setTimeout(() => setLoading(false), 160)
     return () => clearTimeout(t)
-  }, [mode, dept, sub, leaf, query])
+  }, [mode, dept, sub, leaf, query, ALL])
 
   const priceCap = useMemo(() => minMaxPrice(base)[1], [base])
   const brandList = useMemo(() => brandsOf(base), [base])

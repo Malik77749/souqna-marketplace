@@ -6,6 +6,8 @@ import './styles.shop.css'
 import './styles.extra.css'
 import './styles.responsive.css'
 import './styles.final.css'
+import './styles.market.css'
+import './styles.dash.css'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

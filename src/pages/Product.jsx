@@ -3,10 +3,19 @@ import { Link, sar, discountPct, useStore } from '../lib/core.jsx'
 import { productById, relatedProducts, deptBySlug, subBySlug, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art, Rail } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
+import { getProduct } from '../lib/db.js'
 import * as I from '../components/Icons.jsx'
 
 export default function Product({ id }) {
-  const p = productById(id)
+  const [liveP, setLiveP] = useState(null)
+  const [loadingLive, setLoadingLive] = useState(true)
+  useEffect(() => {
+    let alive = true
+    setLoadingLive(true); setLiveP(null)
+    getProduct(id).then((x) => { if (alive) setLiveP(x ? { tone: 'slate', emoji: '🛍️', rating: 4.5, reviews: 0, sold: 0, colors: null, size: (x.sizes || [])[0] || null, dept: x.dept || '', sub: x.sub || '', ...x } : null) }).catch(() => {}).finally(() => { if (alive) setLoadingLive(false) })
+    return () => { alive = false }
+  }, [id])
+  const p = productById(id) || liveP
   const { addToCart, toggleWish, wishlist, markViewed, viewed, cart } = useStore()
   const [qty, setQty] = useState(1)
   const [color, setColor] = useState(0)
@@ -19,6 +28,7 @@ export default function Product({ id }) {
     if (p) markViewed(p.id)
   }, [id])
 
+  if (!p && loadingLive) return <div className="container page-pad"><div className="skeleton skeleton-card" style={{ height: 240 }} /></div>
   if (!p) {
     return (
       <div className="container page-pad">

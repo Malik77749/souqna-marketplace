@@ -1,13 +1,17 @@
 import React from 'react'
 import { RouterProvider, useRouter, Link } from './lib/core.jsx'
 import { StoreProvider } from './lib/core.jsx'
+import { AuthProvider } from './lib/auth.jsx'
 import { Header, Footer, BottomNav } from './components/Layout.jsx'
 import Home from './pages/Home.jsx'
 import { Listing, CategoriesPage, BrandPage } from './pages/Listing.jsx'
 import ProductPage from './pages/Product.jsx'
 import { Cart, Wishlist, Checkout, OrderSuccess } from './pages/Cart.jsx'
-import { Account } from './pages/Account.jsx'
-import Admin from './pages/Admin.jsx'
+import Me from './pages/Me.jsx'
+import Join from './pages/Join.jsx'
+import Merchant from './pages/Merchant.jsx'
+import AdminDashboard from './pages/AdminDashboard.jsx'
+import StorePage, { StoresPage } from './pages/StorePage.jsx'
 
 function NotFound() {
   return (
@@ -38,8 +42,14 @@ function Routes() {
   if (path.startsWith('/cart')) return <Cart />
   if (path.startsWith('/checkout')) return <Checkout />
   if (path.startsWith('/order-success')) return <OrderSuccess id={seg(1)} />
-  if (path.startsWith('/admin')) return <Admin />
-  if (path.startsWith('/account')) return <Account tab={seg(1) === 'orders' ? 'orders' : undefined} />
+
+  if (path.startsWith('/me')) return <Me />
+  if (path.startsWith('/join')) return <Join />
+  if (path.startsWith('/merchant')) return <Merchant />
+  if (path.startsWith('/admin')) return <AdminDashboard />
+  if (path.startsWith('/stores')) return <StoresPage />
+  if (path.startsWith('/store/')) return <StorePage id={seg(1)} />
+
   if (path.startsWith('/brand')) return <BrandPage name={seg(1) || ''} />
   if (path.startsWith('/p')) return <ProductPage id={seg(1)} />
 
@@ -54,13 +64,15 @@ function Routes() {
 export default function App() {
   return (
     <RouterProvider>
-      <StoreProvider>
-        <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
-        <Header />
-        <main id="main"><Routes /></main>
-        <Footer />
-        <BottomNav />
-      </StoreProvider>
+      <AuthProvider>
+        <StoreProvider>
+          <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
+          <Header />
+          <main id="main"><Routes /></main>
+          <Footer />
+          <BottomNav />
+        </StoreProvider>
+      </AuthProvider>
     </RouterProvider>
   )
 }

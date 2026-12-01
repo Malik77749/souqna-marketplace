@@ -1,0 +1,128 @@
+rules_version = '2';
+
+// ══════════════════════════════════════════════════════════════
+//  Souqna — multi-vendor marketplace security rules
+//  Roles live in /roles/{uid} (written only by the Admin SDK or an admin)
+//  Spark plan: no Cloud Functions / custom claims, so role docs + rules.
+// ══════════════════════════════════════════════════════════════
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid()      { return request.auth.uid; }
+    function role()     { return get(/databases/$(database)/documents/roles/$(uid())).data.role; }
+    function isAdmin()  { return signedIn() && role() == 'admin'; }
+    function isMerchant() { return signedIn() && role() == 'merchant'; }
+    function ownsStore(storeId) {
+      return signedIn() && get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == uid();
+    }
+
+    /* ---------------- roles: admin only (server bootstraps first admin) ---- */
+    match /roles/{userId} {
+      allow read:  if signedIn() && (userId == uid() || isAdmin());
+      allow write: if isAdmin() && userId != uid();   // admin cannot change own role
+    }
+
+    /* ------------------------------- users ------------------------------- */
+    match /users/{userId} {
+      allow read:   if signedIn() && (userId == uid() || isAdmin());
+      allow create: if signedIn() && userId == uid()
+                    && request.resource.data.email == request.auth.token.email;
+      allow update: if signedIn() && (userId == uid() || isAdmin());
+      allow delete: if isAdmin();
+
+      match /wishlist/{productId} { allow read, write: if signedIn() && userId == uid(); }
+      match /addresses/{addressId} { allow read, write: if signedIn() && userId == uid(); }
+    }
+
+    /* ------------------------ merchant applications ---------------------- */
+    match /storeApplications/{appId} {
+      allow read:   if isAdmin() || (signedIn() && resource.data.uid == uid());
+      allow create: if signedIn()
+                    && request.resource.data.uid == uid()
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.ownerEmail == request.auth.token.email;
+      allow update, delete: if isAdmin();
+    }
+
+    /* ------------------------------ stores ------------------------------- */
+    match /stores/{storeId} {
+      allow read: if resource.data.status == 'active'
+                  || isAdmin()
+                  || (signedIn() && resource.data.ownerId == uid());
+      allow create: if isAdmin() || (isMerchant() && request.resource.data.ownerId == uid()
+                    && request.resource.data.status == 'active');
+      // owner may edit profile data but cannot change ownerId or self-activate/suspend
+      allow update: if isAdmin()
+                    || (signedIn() && resource.data.ownerId == uid()
+                        && request.resource.data.ownerId == resource.data.ownerId
+                        && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin();
+    }
+
+    /* ----------------------------- products ------------------------------ */
+    match /products/{productId} {
+      allow read: if resource.data.status == 'published'
+                  || isAdmin()
+                  || (signedIn() && resource.data.ownerId == uid());
+      allow create: if isMerchant()
+                    && request.resource.data.ownerId == uid()
+                    && ownsStore(request.resource.data.storeId)
+                    && request.resource.data.price > 0
+                    && request.resource.data.status in ['pending', 'draft'];
+      // owner may edit data and park a product (pending/paused/draft) but
+      // may not push an unreviewed product to 'published' — that is admin-only
+      allow update: if isAdmin()
+                    || (signedIn() && resource.data.ownerId == uid()
+                        && request.resource.data.ownerId == resource.data.ownerId
+                        && request.resource.data.storeId == resource.data.storeId
+                        && (request.resource.data.status == resource.data.status
+                            || request.resource.data.status in ['pending', 'paused', 'draft']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
+    }
+
+    /* ------------------------------ orders ------------------------------- */
+    match /orders/{orderId} {
+      // buyer sees own orders · merchant sees orders containing their uid ·
+      // admin sees everything. merchantIds is written by the buyer at checkout.
+      allow read: if isAdmin()
+                  || (signedIn() && (resource.data.uid == uid()
+                      || resource.data.merchantIds.hasAny([uid()])));
+      allow create: if signedIn()
+                    && request.resource.data.uid == uid()
+                    && request.resource.data.status == 'placed'
+                    && request.resource.data.total > 0
+                    && request.resource.data.merchantIds is list;
+      allow update: if isAdmin()
+                    || (signedIn() && resource.data.merchantIds.hasAny([uid()]))
+                    || (signedIn() && resource.data.uid == uid()
+                        && request.resource.data.status == 'cancelled');
+      allow delete: if isAdmin();
+    }
+
+    /* ---------------------------- categories ----------------------------- */
+    match /categories/{catId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    /* -------------------------- platform settings ------------------------ */
+    match /platform/{docId} {
+      allow read:  if true;
+      allow write: if isAdmin();
+    }
+
+    /* ------------------------------ reviews ------------------------------ */
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn()
+                    && request.resource.data.uid == uid()
+                    && request.resource.data.rating >= 1
+                    && request.resource.data.rating <= 5;
+      allow update, delete: if isAdmin() || (signedIn() && resource.data.uid == uid());
+    }
+
+    /* closed by default */
+    match /{document=**} { allow read, write: if false; }
+  }
+}

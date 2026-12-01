@@ -113,9 +113,9 @@ export function Header() {
               </div>
 
               <div className="header-actions">
-                <button className="ha-btn" onClick={() => navigate('/account')}>
+                <button className="ha-btn" onClick={() => navigate('/me')}>
                   <I.User width="19" height="19" />
-                  <span className="ha-label">حسابي</span>
+                  <span className="ha-label">أنا</span>
                 </button>
                 <button className="ha-btn" onClick={() => navigate('/wishlist')}>
                   <I.Heart width="19" height="19" />
@@ -242,7 +242,8 @@ export function Header() {
               ))}
             </div>
             <div className="drawer-foot">
-              <Link to="/account" className="btn btn-ghost" onClick={() => setDrawer(false)}>حسابي وطلباتي</Link>
+              <Link to="/me" className="btn btn-ghost" onClick={() => setDrawer(false)}>أنا · حسابي وطلباتي</Link>
+              <Link to="/join" className="btn btn-dark" onClick={() => setDrawer(false)}>انضم كتاجر</Link>
               <Link to="/offers" className="btn btn-red" onClick={() => setDrawer(false)}>عروض اليوم</Link>
             </div>
           </aside>
@@ -285,10 +286,10 @@ export function BottomNav() {
   const { cartCount } = useStore()
   const items = [
     { to: '/', label: 'الرئيسية', ico: I.Home, match: (p) => p === '/' },
-    { to: '/categories', label: 'الأقسام', ico: I.Grid, match: (p) => p.startsWith('/c') },
+    { to: '/categories', label: 'الأقسام', ico: I.Grid, match: (p) => p.startsWith('/c') || p === '/categories' },
     { to: '/offers', label: 'العروض', ico: I.Fire, match: (p) => p === '/offers', center: true },
-    { to: '/wishlist', label: 'المفضلة', ico: I.Heart, match: (p) => p === '/wishlist' },
-    { to: '/cart', label: 'السلة', ico: I.Cart, match: (p) => p === '/cart', badge: cartCount }
+    { to: '/cart', label: 'السلة', ico: I.Cart, match: (p) => p === '/cart', badge: cartCount },
+    { to: '/me', label: 'أنا', ico: I.User, match: (p) => p.startsWith('/me') || p.startsWith('/join') || p.startsWith('/merchant') || p.startsWith('/admin') }
   ]
   return (
     <nav className="bottom-nav hide-desk-imp" aria-label="التنقل السفلي">

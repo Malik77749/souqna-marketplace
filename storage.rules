@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Souqna storage: store logos / covers / product photos.
+// Only the owning merchant (or admin) may write; everyone may read.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() { return request.auth != null; }
+    function isImage()   { return request.resource.contentType.matches('image/(jpeg|png|webp)'); }
+    function underSize(mb) { return request.resource.size < mb * 1024 * 1024; }
+    function role() {
+      return firestore.get(/databases/(default)/documents/roles/$(request.auth.uid)).data.role;
+    }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+
+    match /stores/{uid}/{fileName} {
+      allow read: if true;
+      allow write: if signedIn() && request.auth.uid == uid && isImage() && underSize(3);
+    }
+
+    match /products/{uid}/{fileName} {
+      allow read: if true;
+      allow write: if signedIn() && request.auth.uid == uid && isImage() && underSize(4);
+    }
+
+    match /applications/{uid}/{fileName} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid && isImage() && underSize(3);
+    }
+
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
