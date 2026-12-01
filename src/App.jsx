@@ -70,6 +70,7 @@ function Routes() {
   if (path.startsWith('/order-success')) return <OrderSuccess id={seg(1)} />
 
   if (path.startsWith('/me')) return <Me />
+  if (path.startsWith('/account')) return <Me />   // legacy links → new «أنا» page
   if (path.startsWith('/join')) return <Join />
   if (path.startsWith('/merchant')) return <Merchant />
   if (path.startsWith('/admin')) return <AdminDashboard />
