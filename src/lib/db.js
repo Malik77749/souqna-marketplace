@@ -79,10 +79,11 @@ export async function reviewApplication(appId, decision, note = '') {
 /* ----------------------------- stores ---------------------------- */
 export async function listStores({ onlyActive = true } = {}) {
   const q = onlyActive
-    ? query(col('stores'), where('status', '==', 'active'), orderBy('createdAt', 'desc'), limit(120))
-    : query(col('stores'), orderBy('createdAt', 'desc'), limit(200))
+    ? query(col('stores'), where('status', '==', 'active'), limit(120))
+    : query(col('stores'), limit(200))
   const snap = await getDocs(q)
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
 }
 
 export async function getStore(id) {
@@ -165,13 +166,15 @@ export async function placeOrder(payload) {
 }
 
 export async function myOrders(uid) {
-  const snap = await getDocs(query(col('orders'), where('uid', '==', uid), orderBy('createdAt', 'desc'), limit(50)))
+  const snap = await getDocs(query(col('orders'), where('uid', '==', uid), limit(50)))
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
 }
 
 export async function storeOrders(merchantUid) {
-  const snap = await getDocs(query(col('orders'), where('merchantIds', 'array-contains', merchantUid), orderBy('createdAt', 'desc'), limit(100)))
+  const snap = await getDocs(query(col('orders'), where('merchantIds', 'array-contains', merchantUid), limit(100)))
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
 }
 
 export async function allOrders() {
