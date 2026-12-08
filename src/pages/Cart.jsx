@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, formatAmount, useStore, useRouter } from '../lib/core.jsx'
 import { productById, PRODUCTS } from '../data/catalog.js'
 import { ProductCard, Art } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import * as I from '../components/Icons.jsx'
 import { useAuth } from '../lib/auth.jsx'
-import { placeOrder as dbPlaceOrder } from '../lib/db.js'
+import { getProduct, placeOrder as dbPlaceOrder } from '../lib/db.js'
+import { useCatalog } from '../data/CatalogProvider.jsx'
 
 const COUPONS = {
   SOUQ10: { type: 'pct', value: 10, min: 0, label: 'خصم 10%' },
@@ -13,10 +14,46 @@ const COUPONS = {
   FREESHIP: { type: 'ship', value: 15, min: 0, label: 'توصيل مجاني' }
 }
 
+function normalizeCartProduct(product) {
+  if (!product) return null
+  return {
+    tone: 'slate', emoji: '🛍️', rating: 4.5, reviews: 0, sold: 0, colors: null,
+    size: (product.sizes || [])[0] || null,
+    dept: product.dept || product.categoryId || '',
+    sub: product.sub || product.subCategoryId || '',
+    ...product,
+    imageUrl: product.imageUrl || product.image || '',
+    price: Number(product.price) || 0,
+    oldPrice: Number(product.oldPrice ?? product.compareAtPrice ?? product.price) || 0,
+    stock: Number(product.stock) || 0
+  }
+}
+
 export function useTotals() {
-  useCatalog()
+  const catalogRevision = useCatalog()
   const { cart, coupon } = useStore()
-  const lines = cart.map((l) => ({ ...l, product: productById(l.id) })).filter((l) => l.product)
+  const [resolvedProducts, setResolvedProducts] = useState({})
+  const cartKey = cart.map((line) => line.id).join('|')
+
+  useEffect(() => {
+    const missingIds = [...new Set(cart.map((line) => line.id))]
+      .filter((id) => !productById(id) && !Object.prototype.hasOwnProperty.call(resolvedProducts, id))
+    if (!missingIds.length) return undefined
+    let cancelled = false
+    Promise.all(missingIds.map(async (id) => {
+      try { return [id, normalizeCartProduct(await getProduct(id))] }
+      catch { return [id, null] }
+    })).then((entries) => {
+      if (!cancelled) setResolvedProducts((current) => ({ ...current, ...Object.fromEntries(entries) }))
+    })
+    return () => { cancelled = true }
+  }, [cartKey, catalogRevision, resolvedProducts])
+
+  const hasResolved = (id) => Object.prototype.hasOwnProperty.call(resolvedProducts, id)
+  const lines = cart.map((line) => ({ ...line, product: productById(line.id) || resolvedProducts[line.id] }))
+    .filter((line) => line.product)
+  const unresolved = cart.filter((line) => !productById(line.id) && !hasResolved(line.id))
+  const unavailable = cart.filter((line) => !productById(line.id) && hasResolved(line.id) && !resolvedProducts[line.id])
   const subtotal = lines.reduce((n, l) => n + l.product.price * l.qty, 0)
   const savings = lines.reduce((n, l) => n + Math.max(0, (l.product.oldPrice || l.product.price) - l.product.price) * l.qty, 0)
   const express = lines.some((l) => l.product.express)
@@ -32,15 +69,15 @@ export function useTotals() {
     }
   }
   const total = Math.max(0, subtotal - discount + shipping)
-  return { lines, subtotal, savings, shipping, discount, total, count: lines.reduce((n, l) => n + l.qty, 0) }
+  return { lines, unresolved, unavailable, subtotal, savings, shipping, discount, total, count: lines.reduce((n, l) => n + l.qty, 0) }
 }
 
 /* ------------------------------------------------------------------ */
 /* Cart                                                                */
 /* ------------------------------------------------------------------ */
 export function Cart() {
-  const { setQty, removeLine, coupon, setCoupon, toast } = useStore()
-  const { lines, subtotal, savings, shipping, discount, total, count } = useTotals()
+  const { setQty, removeLine, coupon, setCoupon, toast, cart } = useStore()
+  const { lines, unresolved, unavailable, subtotal, savings, shipping, discount, total, count } = useTotals()
   const [code, setCode] = useState('')
 
   const apply = () => {
@@ -49,6 +86,22 @@ export function Cart() {
     if (key === 'YEMEN20' && subtotal < 500) { toast('الكود يتطلب حداً أدنى 500 ر.ي', '⚠️'); return }
     setCoupon(key)
     toast(`تم تطبيق ${COUPONS[key].label}`, '✓')
+  }
+
+  if (lines.length === 0 && cart.length > 0) {
+    const loading = unresolved.length > 0
+    return (
+      <div className="page-pad"><div className="container">
+        <Crumbs items={[{ label: 'الرئيسية', to: '/' }, { label: 'سلة التسوق' }]} />
+        <div className="empty mt-3">
+          <div className="e-ico">{loading ? '⏳' : '⚠️'}</div>
+          <h3>{loading ? 'جارٍ استعادة منتجات السلة' : 'تعذّر استعادة منتج من السلة'}</h3>
+          <p>{loading ? 'نحمّل تفاصيل المنتجات المحفوظة؛ لن تُحذف السلة.' : 'لم نتمكن من تحميل تفاصيل المنتج من المتجر. لم يُرسل أي طلب.'}</p>
+          {unavailable.map((line) => <div key={line.sig} className="small mt-1">معرّف المنتج: {line.id}</div>)}
+          <button className="btn btn-ghost mt-2" onClick={() => cart.forEach((line) => removeLine(line.sig))}>إزالة العناصر غير المتاحة</button>
+        </div>
+      </div></div>
+    )
   }
 
   if (lines.length === 0) {
@@ -81,6 +134,8 @@ export function Cart() {
       <div className="container">
         <Crumbs items={[{ label: 'الرئيسية', to: '/' }, { label: 'سلة التسوق' }]} />
         <h1 style={{ fontSize: 22, margin: '10px 0 14px' }}>سلة التسوق <span className="muted" style={{ fontSize: 14, fontWeight: 500 }}>({count} منتج)</span></h1>
+
+        {(unresolved.length > 0 || unavailable.length > 0) && <div className="panel pad mb-2" role="alert">بعض المنتجات لا تزال قيد التحميل أو تعذّر استعادتها؛ لن تتمكن من إتمام الطلب قبل حل ذلك.</div>}
 
         <div className="cart-layout">
           <div className="panel pad">
@@ -186,11 +241,15 @@ export function Checkout() {
   const { address, setAddress, placeOrder, toast } = useStore()
   const { user, profile } = useAuth()
   const { navigate } = useRouter()
-  const { lines, subtotal, shipping, discount, total, count } = useTotals()
+  const { lines, unresolved, unavailable, subtotal, shipping, discount, total, count } = useTotals()
   const [step, setStep] = useState(1)
   const [pay, setPay] = useState('cod')
   const [form, setForm] = useState({ name: address.name || '', phone: address.phone || '', city: address.city || 'صنعاء', district: address.district || '', street: address.street || '', notes: '' })
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+
+  if (unresolved.length > 0 || unavailable.length > 0) {
+    return <div className="container page-pad"><div className="empty mt-4"><div className="e-ico">⚠️</div><h3>تعذّر تحميل جميع منتجات السلة</h3><p>ارجع إلى السلة وانتظر استعادة تفاصيل المنتجات. لم يتم إنشاء طلب ولم تُفرغ السلة.</p><Link to="/cart" className="btn btn-primary">العودة إلى السلة</Link></div></div>
+  }
 
   if (lines.length === 0) {
     return (
@@ -216,24 +275,21 @@ export function Checkout() {
   const confirm = async () => {
     if (!validate()) return
     if (!user) { toast('سجّل الدخول أولاً لإتمام الطلب', '🔐'); navigate('/me'); return }
+    if (lines.some((line) => !line.product.ownerId || !line.product.storeId)) {
+      toast('تعذّر إتمام الطلب: بعض منتجات الكتالوج القديم غير مرتبطة بمتجر بعد. لم يتم إرسال الطلب أو إفراغ السلة.', '⚠️')
+      return
+    }
     setAddress(form)
-    const order = placeOrder({
-      items: lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, emoji: l.product.emoji, tone: l.product.tone, color: l.color, size: l.size })),
-      total,
-      shipping,
-      address: form,
-      payment: pay
-    })
     try {
       const storeIds = [...new Set(lines.map((l) => l.product.storeId).filter(Boolean))]
-      const merchantIds = [...new Set(lines.map((l) => l.product.ownerId).filter(Boolean))]
-      await dbPlaceOrder({
+      const items = lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, emoji: l.product.emoji, tone: l.product.tone, color: l.color, size: l.size, storeId: l.product.storeId || null, storeName: l.product.storeName || null, merchantId: l.product.ownerId || null }))
+      const orderId = await dbPlaceOrder({
         uid: user.uid, buyerName: form.name, buyerEmail: user.email || '', buyerPhone: form.phone,
-        items: lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, storeId: l.product.storeId || null, storeName: l.product.storeName || null, merchantId: l.product.ownerId || null })),
-        storeIds, merchantIds, subtotal, shipping, total, address: form, payment: pay
+        items, storeIds, subtotal, shipping, total, address: form, payment: pay
       })
-    } catch (e) { toast('تعذّر إرسال الطلب لقاعدة البيانات: ' + (e?.code || e?.message || ''), '⚠️') }
-    navigate('/order-success/' + order.id)
+      const order = placeOrder({ id: orderId, items, total, shipping, address: form, payment: pay })
+      navigate('/order-success/' + order.id)
+    } catch (e) { toast('تعذّر إرسال الطلب؛ لم يتم إفراغ السلة: ' + (e?.code || e?.message || ''), '⚠️') }
   }
 
   return (
@@ -344,7 +400,7 @@ export function OrderSuccess({ id }) {
       <div className="success-wrap">
         <div className="success-ring">✓</div>
         <h1 style={{ fontSize: 24 }}>تم استلام طلبك بنجاح!</h1>
-        <p className="muted mt-1">تم تسجيل طلب تجريبي على هذا الجهاز فقط؛ لن يُرسل إلى متجر أو شركة توصيل.</p>
+        <p className="muted mt-1">تم حفظ الطلب في سوقنا. يمكنك متابعة حالته من صفحة طلباتك.</p>
 
         {order && (
           <div className="form-card mt-3" style={{ textAlign: 'right' }}>

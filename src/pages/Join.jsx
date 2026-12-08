@@ -14,7 +14,7 @@ export default function Join() {
   const [err, setErr] = useState('')
   const [f, setF] = useState({
     ownerName: '', phone: '', storeName: '', storeNameEn: '', category: 'إلكترونيات',
-    city: 'الرياض', description: '', logoUrl: '', coverUrl: '', commercialReg: '', iban: ''
+    city: 'صنعاء', description: '', logoUrl: '', coverUrl: '', commercialReg: '', iban: ''
   })
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
 
@@ -91,7 +91,7 @@ export default function Join() {
             <label className="field"><span className="flabel">الاسم الكامل *</span>
               <input className="input" required value={f.ownerName} onChange={set('ownerName')} placeholder={profile?.name || ''} /></label>
             <label className="field"><span className="flabel">رقم الجوال *</span>
-              <input className="input" required dir="ltr" value={f.phone} onChange={set('phone')} placeholder="05xxxxxxxx" /></label>
+              <input className="input" required dir="ltr" value={f.phone} onChange={set('phone')} placeholder="7xxxxxxxx" /></label>
             <label className="field"><span className="flabel">اسم المتجر (عربي) *</span>
               <input className="input" required value={f.storeName} onChange={set('storeName')} placeholder="متجر النخبة" /></label>
             <label className="field"><span className="flabel">اسم المتجر (إنجليزي)</span>
@@ -100,7 +100,7 @@ export default function Join() {
               <select className="select" value={f.category} onChange={set('category')}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="field"><span className="flabel">المدينة</span>
               <select className="select" value={f.city} onChange={set('city')}>
-                {['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام', 'الخبر', 'أبها', 'تبوك'].map((c) => <option key={c}>{c}</option>)}
+                {['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'سيئون', 'مأرب', 'شبوة'].map((c) => <option key={c}>{c}</option>)}
               </select></label>
             <label className="field" style={{ gridColumn: '1/-1' }}><span className="flabel">وصف المتجر *</span>
               <textarea className="input" required rows={3} value={f.description} onChange={set('description')}
@@ -111,8 +111,8 @@ export default function Join() {
               <input className="input" dir="ltr" value={f.coverUrl} onChange={set('coverUrl')} placeholder="https://..." /></label>
             <label className="field"><span className="flabel">السجل التجاري</span>
               <input className="input" value={f.commercialReg} onChange={set('commercialReg')} placeholder="1010xxxxxx" /></label>
-            <label className="field"><span className="flabel">IBAN للتحويل</span>
-              <input className="input" dir="ltr" value={f.iban} onChange={set('iban')} placeholder="SA00..." /></label>
+            <label className="field"><span className="flabel">بيانات الحساب البنكي (اختياري)</span>
+              <input className="input" value={f.iban} onChange={set('iban')} placeholder="اسم البنك / رقم الحساب" /></label>
           </div>
 
           <div className="upload-warn">

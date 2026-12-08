@@ -38,8 +38,8 @@ async function queryCollection(collection, field, value) {
   if (!response.ok) throw new Error(`Firestore read failed (${response.status})`)
   const rows = await response.json()
   return rows.filter((row) => row.document).map(({ document }) => ({
-    id: document.name.split('/').pop(),
-    ...decodeFields(document.fields || {})
+    ...decodeFields(document.fields || {}),
+    id: document.name.split('/').pop()
   }))
 }
 
@@ -61,7 +61,7 @@ function normalizeProduct(product) {
     express: Boolean(product.express),
     sold: Number(product.sold) || 0,
     stock: Number(product.stock) || 0,
-    seller: product.seller || product.sellerName || 'سوقنا',
+    seller: product.seller || product.sellerName || (product.storeId ? 'متجر سوقنا' : 'كتالوج سوقنا'),
     sku: product.sku || product.id
   }
 }
@@ -80,9 +80,25 @@ export function CatalogProvider({ children }) {
         ])
         if (cancelled) return
         const normalized = products.map(normalizeProduct)
-        const orderedDepartments = departments
-          .filter((item) => item.slug && item.name)
-          .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+        const byParent = new Map()
+        departments.forEach((item) => {
+          const parent = item.parent || ''
+          const children = byParent.get(parent) || []
+          children.push(item)
+          byParent.set(parent, children)
+        })
+        const sorted = (items = []) => [...items].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+        const orderedDepartments = sorted(departments.filter((item) => item.slug && item.name && (!item.parent || item.level === 1)))
+          .map((root) => ({
+            ...root,
+            emoji: root.emoji || root.icon || '📦',
+            subs: sorted((byParent.get(root.slug) || []).filter((item) => item.level === 2 || !item.level))
+              .map((sub) => ({
+                ...sub,
+                emoji: sub.emoji || sub.icon || '📦',
+                children: sorted((byParent.get(sub.slug) || []).filter((item) => item.level === 3)).map((leaf) => leaf.name)
+              }))
+          }))
         setLiveCatalog({ products: normalized, departments: orderedDepartments })
         setRevision((value) => value + 1)
       } catch (error) {

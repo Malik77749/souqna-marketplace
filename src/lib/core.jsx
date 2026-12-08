@@ -174,7 +174,7 @@ export function StoreProvider({ children }) {
   }, [])
 
   const placeOrder = useCallback((order) => {
-    const id = 'SQ' + Math.floor(100000 + Math.random() * 899999)
+    const id = order.id || ('SQ' + Math.floor(100000 + Math.random() * 899999))
     const entry = { ...order, id, date: new Date().toISOString(), status: 'قيد التجهيز' }
     setState((s) => ({ ...s, orders: [entry, ...s.orders], cart: [], coupon: null }))
     return entry

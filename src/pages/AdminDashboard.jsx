@@ -6,7 +6,7 @@ import {
   listApplications, reviewApplication, listStores, setStoreStatus, updateStore,
   allProductsAdmin, setProductStatus, allOrders, setOrderStatus,
   listCategories, saveCategory, deleteCategory, getSettings, saveSettings,
-  when, createStore, getStore
+  when, createStore, getStore, restoreLeafCategories
 } from '../lib/db.js'
 import { db } from '../lib/firebase.js'
 import { doc, setDoc, collection, getDocs, query, limit } from 'firebase/firestore'
@@ -60,7 +60,7 @@ export default function AdminDashboard() {
         name: a.storeName || 'متجر جديد',
         nameEn: a.storeNameEn || '',
         ownerId: a.uid, ownerName: a.ownerName || '', ownerEmail: a.ownerEmail || '',
-        category: a.category || 'عام', city: a.city || 'الرياض',
+        category: a.category || 'عام', city: a.city || 'صنعاء',
         description: a.description || '', logo: a.logoUrl || '', cover: a.coverUrl || '',
         phone: a.phone || '', status: 'active', source: 'application', applicationId: a.id
       })
@@ -110,7 +110,7 @@ export default function AdminDashboard() {
         {tab === 'overview' && (
           <>
             <div className="kpi-grid">
-              <div className="kpi"><span>إجمالي المبيعات</span><b>{money(revenue)}</b><i>ر.س</i></div>
+              <div className="kpi"><span>إجمالي المبيعات</span><b>{money(revenue)}</b><i>ر.ي</i></div>
               <div className="kpi"><span>الطلبات</span><b>{orders.length}</b><i>طلب</i></div>
               <div className="kpi"><span>المتاجر النشطة</span><b>{stores.filter((s) => s.status === 'active').length}</b><i>من {stores.length}</i></div>
               <div className="kpi"><span>المنتجات المنشورة</span><b>{products.filter((p) => p.status === 'published').length}</b><i>من {products.length}</i></div>
@@ -223,12 +223,12 @@ export default function AdminDashboard() {
             <thead><tr><th>المنتج</th><th>المتجر</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>مراجعة</th></tr></thead>
             <tbody>
               {products.length === 0 && <tr><td colSpan={6}><div className="empty-mini">لا منتجات في Firestore بعد.</div></td></tr>}
-              {products.slice(0, 120).map((p) => (
+              {products.map((p) => (
                 <tr key={p.id}>
                   <td><div className="t-title"><span className="t-thumb">{p.image ? <img src={p.image} alt="" loading="lazy" /> : (p.emoji || '🛍️')}</span>
                     <div><div style={{ fontWeight: 700, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
-                      <div className="xs muted">{p.brand} · {p.storeName || p.storeId?.slice(0, 8)}</div></div></div></td>
-                  <td className="xs">{p.storeName || '—'}</td>
+                      <div className="xs muted">{p.brand} · {p.storeName || (p.storeId ? p.storeId.slice(0, 8) : 'كتالوج قديم — غير مرتبط بمتجر')}</div></div></div></td>
+                  <td className="xs">{p.storeName || (p.storeId ? p.storeId.slice(0, 8) : 'غير مرتبط')}</td>
                   <td><b>{p.price}</b></td>
                   <td>{p.stock ?? 0}</td>
                   <td><span className={'status-dot ' + (p.status || 'pending')}>{p.status === 'published' ? 'منشور' : p.status === 'pending' ? 'قيد المراجعة' : p.status === 'rejected' ? 'مرفوض' : 'موقوف'}</span></td>
@@ -252,7 +252,7 @@ export default function AdminDashboard() {
                   <td className="mono">#{String(o.id).slice(-6)}</td>
                   <td>{o.buyerName}<div className="xs muted" dir="ltr">{o.buyerEmail}</div></td>
                   <td className="xs">{(o.storeIds || []).map((id) => stores.find((s) => s.id === id)?.name || id.slice(0, 6)).join(' · ') || '—'}</td>
-                  <td><b>{o.total}</b> ر.س</td>
+                  <td><b>{o.total}</b> ر.ي</td>
                   <td className="xs">{when(o.createdAt)}</td>
                   <td><select className="select" style={{ height: 30, fontSize: 11.5, width: 120 }} value={o.status}
                     onChange={async (e) => { await setOrderStatus(o.id, e.target.value); load() }}>
@@ -277,6 +277,7 @@ export default function AdminDashboard() {
 function CategoriesAdmin({ cats, reload, flash }) {
   const [f, setF] = useState({ name: '', nameEn: '', slug: '', parent: '', icon: '📦', order: 100, level: 1, enabled: true })
   const roots = cats.filter((c) => !c.parent)
+  const branches = cats.filter((c) => c.level === 2)
   const byParent = useMemo(() => {
     const m = {}
     cats.forEach((c) => { if (c.parent) (m[c.parent] = m[c.parent] || []).push(c) })
@@ -285,20 +286,24 @@ function CategoriesAdmin({ cats, reload, flash }) {
 
   return (
     <div className="form-card">
-      <h3 style={{ fontSize: 15 }}>إدارة الأقسام والتصنيفات ({cats.length} تصنيف في Firestore)</h3>
+      <div className="row between wrap"><h3 style={{ fontSize: 15 }}>إدارة الأقسام والتصنيفات ({cats.length} تصنيف في Firestore)</h3>
+        <button className="btn btn-ghost btn-xs" onClick={async () => { try { const r = await restoreLeafCategories(); flash(`تمت مطابقة ${r.addedOrPreserved} تسمية نهائية (كتابات جديدة: ${r.writes}) دون حذف بيانات.`); reload() } catch (e) { flash('فشل استعادة التصنيفات: ' + (e?.message || '')) } }}>استعادة التسميات النهائية الـ381</button></div>
       <form className="form-grid two mt-2" onSubmit={async (e) => {
         e.preventDefault()
-        await saveCategory(null, { ...f, order: Number(f.order) || 100, level: f.parent ? 2 : 1 })
+        const parentCategory = cats.find((c) => (c.slug || c.id) === f.parent)
+        const level = f.parent ? (parentCategory?.level === 2 ? 3 : 2) : 1
+        await saveCategory(null, { ...f, order: Number(f.order) || 100, level })
         setF({ name: '', nameEn: '', slug: '', parent: '', icon: '📦', order: 100, level: 1, enabled: true })
         flash('تمت إضافة التصنيف ✓'); reload()
       }}>
         <label className="field"><span className="flabel">الاسم العربي *</span><input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="field"><span className="flabel">الاسم الإنجليزي</span><input className="input" dir="ltr" value={f.nameEn} onChange={(e) => setF({ ...f, nameEn: e.target.value })} /></label>
         <label className="field"><span className="flabel">Slug</span><input className="input" dir="ltr" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} placeholder="electronics" /></label>
-        <label className="field"><span className="flabel">الأب (لقسم فرعي)</span>
+        <label className="field"><span className="flabel">الأب (قسم رئيسي أو فرع)</span>
           <select className="select" value={f.parent} onChange={(e) => setF({ ...f, parent: e.target.value })}>
             <option value="">— قسم رئيسي —</option>
             {roots.map((c) => <option key={c.id} value={c.slug || c.id}>{c.name}</option>)}
+            {branches.map((c) => <option key={c.id} value={c.slug || c.id}>{c.name} (تصنيف فرعي)</option>)}
           </select></label>
         <label className="field"><span className="flabel">أيقونة</span><input className="input" value={f.icon} onChange={(e) => setF({ ...f, icon: e.target.value })} /></label>
         <label className="field"><span className="flabel">الترتيب</span><input className="input" type="number" value={f.order} onChange={(e) => setF({ ...f, order: e.target.value })} /></label>
@@ -306,13 +311,13 @@ function CategoriesAdmin({ cats, reload, flash }) {
       </form>
 
       <div className="table-wrap mt-3"><table className="dtable">
-        <thead><tr><th>القسم الرئيسي</th><th>الفروع</th><th>الحالة</th><th></th></tr></thead>
+        <thead><tr><th>القسم الرئيسي</th><th>الفروع والتسميات النهائية</th><th>الحالة</th><th></th></tr></thead>
         <tbody>
           {roots.length === 0 && <tr><td colSpan={4}><div className="empty-mini">مجموعة categories فارغة — أضف أول قسم.</div></td></tr>}
           {roots.sort((a, b) => (a.order || 0) - (b.order || 0)).map((c) => (
             <tr key={c.id}>
               <td><b>{c.icon || '📦'} {c.name}</b><div className="xs muted">{c.slug}</div></td>
-              <td className="xs">{(byParent[c.slug || c.id] || []).map((s) => s.name).join(' · ') || '—'}</td>
+              <td className="xs">{(byParent[c.slug || c.id] || []).filter((s) => s.level === 2 || !s.level).map((s) => <div key={s.id}><b>{s.name}</b>{(byParent[s.slug || s.id] || []).length > 0 && <div className="muted">{(byParent[s.slug || s.id] || []).map((leaf) => leaf.name).join(' · ')}</div>}</div>) || '—'}</td>
               <td><span className={'status-dot ' + (c.enabled === false ? 'suspended' : 'active')}>{c.enabled === false ? 'معطّل' : 'مفعّل'}</span></td>
               <td><div className="row-actions">
                 <button className="btn btn-ghost btn-xs" onClick={async () => { await saveCategory(c.id, { enabled: c.enabled === false }); reload() }}>{c.enabled === false ? 'تفعيل' : 'تعطيل'}</button>
@@ -327,7 +332,7 @@ function CategoriesAdmin({ cats, reload, flash }) {
 }
 
 function SettingsAdmin({ settings, onSave, stores }) {
-  const [f, setF] = useState({ name: settings.name || 'سوقنا', currency: settings.currency || 'SAR', commission: settings.commission ?? 5, supportPhone: settings.supportEmail ? settings.supportEmail : '', announcement: settings.announcement || '' })
+  const [f, setF] = useState({ name: settings.name || 'سوقنا', currency: settings.currency || 'YER', commission: settings.commission ?? 5, supportPhone: settings.supportEmail ? settings.supportEmail : '', announcement: settings.announcement || '' })
   return (
     <form className="form-card" onSubmit={(e) => { e.preventDefault(); onSave({ ...f, commission: Number(f.commission) || 0 }) }}>
       <h3 style={{ fontSize: 15, marginBottom: 10 }}>إعدادات المنصة</h3>
@@ -336,7 +341,7 @@ function SettingsAdmin({ settings, onSave, stores }) {
         <label className="field"><span className="flabel">العملة</span><input className="input" dir="ltr" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} /></label>
         <label className="field"><span className="flabel">عمولة المنصة %</span><input className="input" type="number" value={f.commission} onChange={(e) => setF({ ...f, commission: e.target.value })} /></label>
         <label className="field"><span className="flabel">دعم — بريد/جوال</span><input className="input" dir="ltr" value={f.supportPhone} onChange={(e) => setF({ ...f, supportPhone: e.target.value })} /></label>
-        <label className="field" style={{ gridColumn: '1/-1' }}><span className="flabel">إعلان أعلى الموقع</span><input className="input" value={f.announcement} onChange={(e) => setF({ ...f, announcement: e.target.value })} placeholder="شحن مجاني للطلبات فوق 100 ر.س" /></label>
+        <label className="field" style={{ gridColumn: '1/-1' }}><span className="flabel">إعلان أعلى الموقع</span><input className="input" value={f.announcement} onChange={(e) => setF({ ...f, announcement: e.target.value })} placeholder="شحن مجاني للطلبات فوق 100 ر.ي" /></label>
       </div>
       <div className="upload-warn mt-2">عدد المتاجر المسجلة: {stores.length} · المنتجات والطلبات تُدار من تبويباتها.</div>
       <button className="btn btn-primary mt-3" style={{ height: 42 }}>حفظ إعدادات المنصة</button>

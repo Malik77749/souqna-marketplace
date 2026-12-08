@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth.jsx'
 import AuthGate from '../components/AuthGate.jsx'
 import {
   storeOfOwner, updateStore, listProducts, createProduct, updateProduct, deleteProduct,
-  storeOrders, setOrderStatus, listCategories, when
+  storeOrders, setMerchantOrderStatus, listCategories, when
 } from '../lib/db.js'
 import { getStorageSafe } from '../lib/firebase.js'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
@@ -63,45 +63,54 @@ export default function Merchant() {
   const [tab, setTab] = useState('overview')
   const [busy, setBusy] = useState(true)
   const [msg, setMsg] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [form, setForm] = useState(EMPTY_P)
   const [editId, setEditing] = useState(null)
 
   const load = async () => {
     if (!user) return
     setBusy(true)
+    setLoadError('')
+    let storeLoaded = false
     try {
       const s = await storeOfOwner(user.uid)
+      storeLoaded = true
       setStore(s)
       if (s) {
         const [ps, os] = await Promise.all([
-          listProducts({ storeId: s.id, status: null, max: 200 }),
+          listProducts({ storeId: s.id, ownerId: user.uid, status: null, max: 200 }),
           storeOrders(user.uid).catch(() => [])
         ])
         setProducts(ps)
         setOrders(os)
-      }
+      } else { setProducts([]); setOrders([]) }
       listCategories().then(setCats).catch(() => {})
-    } catch (e) { setStore(null) }
+    } catch (e) {
+      console.error('Failed to load merchant dashboard data:', e)
+      if (!storeLoaded) setStore(null)
+      setLoadError(e?.code || e?.message || 'unknown')
+    }
     finally { setBusy(false) }
   }
   useEffect(() => { if (user && isMerchant) load() }, [user, isMerchant])
 
   if (loading) return <div className="container page-pad"><div className="skeleton skeleton-card" style={{ height: 180 }} /></div>
   if (!isMerchant) return <AuthGate need="merchant" title="لوحة التاجر" note="تحتاج حساب تاجر مُعتمد لإدارة متجرك." />
+  if (busy && !store) return <div className="container page-pad"><div className="skeleton skeleton-card" style={{ height: 180 }} /></div>
   if (!store) {
     return (
       <div className="container page-pad" style={{ maxWidth: 620 }}>
         <div className="empty">
           <div className="e-ico">🏪</div>
           <h3>لا يوجد متجر مرتبط بحسابك بعد</h3>
-          <p>عند موافقة الإدارة على طلبك يُنشأ متجرك تلقائياً وترتبط لوحة التحكم به.</p>
+          <p>{loadError ? `تعذّر تحميل بيانات المتجر (${loadError}). أعد تحميل الصفحة.` : 'عند موافقة الإدارة على طلبك يُنشأ متجرك تلقائياً وترتبط لوحة التحكم به.'}</p>
           <Link to="/join" className="btn btn-primary">انضم كتاجر</Link>
         </div>
       </div>
     )
   }
 
-  const revenue = orders.filter((o) => o.status !== 'cancelled').reduce((n, o) => n + (o.total || 0), 0)
+  const revenue = orders.filter((o) => o.status !== 'cancelled').reduce((n, o) => n + (o.subtotal || 0), 0)
   const pendingP = products.filter((p) => p.status === 'pending').length
   const lowStock = products.filter((p) => (p.stock || 0) <= 3).length
 
@@ -160,9 +169,10 @@ export default function Merchant() {
           <Link to={'/store/' + store.id} className="btn btn-primary" style={{ height: 34, fontSize: 12 }}>عرض المتجر</Link>
         </div>
       </div>
+      {loadError && <p className="auth-err" role="status">تعذّر تحميل بعض بيانات المتجر ({loadError}).</p>}
 
       <div className="kpi-grid mt-3">
-        <div className="kpi"><span>الإيرادات</span><b>{(revenue).toLocaleString('en-US')}</b><i>ر.س</i></div>
+        <div className="kpi"><span>الإيرادات</span><b>{(revenue).toLocaleString('en-US')}</b><i>ر.ي</i></div>
         <div className="kpi"><span>الطلبات</span><b>{orders.length}</b><i>طلب</i></div>
         <div className="kpi"><span>المنتجات</span><b>{products.length}</b><i>منها {pendingP} بالمراجعة</i></div>
         <div className="kpi"><span>مخزون منخفض</span><b>{lowStock}</b><i>منتج</i></div>
@@ -181,7 +191,7 @@ export default function Merchant() {
             <div className="table-wrap"><table className="dtable">
               <thead><tr><th>الطلب</th><th>العميل</th><th>الإجمالي</th><th>التاريخ</th><th>الحالة</th></tr></thead>
               <tbody>{orders.slice(0, 6).map((o) => (
-                <tr key={o.id}><td className="mono">#{String(o.id).slice(-6)}</td><td>{o.buyerName || '—'}</td><td><b>{o.total} ر.س</b></td><td className="xs">{when(o.createdAt)}</td>
+                <tr key={o.id}><td className="mono">#{String(o.id).slice(-6)}</td><td>{o.buyerName || '—'}</td><td><b>{o.subtotal} ر.ي</b></td><td className="xs">{when(o.createdAt)}</td>
                   <td><span className={'status-dot ' + (o.status === 'cancelled' ? 'cancelled' : 'placed')}>{o.status === 'cancelled' ? 'ملغي' : o.status === 'delivered' ? 'مُسلَّم' : 'قيد التجهيز'}</span></td></tr>
               ))}</tbody>
             </table></div>
@@ -200,7 +210,7 @@ export default function Merchant() {
                 <tr key={p.id}>
                   <td><div className="t-title"><span className="t-thumb">{p.image ? <img src={p.image} alt="" /> : (p.emoji || '🛍️')}</span>
                     <div><div style={{ fontWeight: 700 }}>{p.title}</div><div className="xs muted">{p.brand} · {p.sku}</div></div></div></td>
-                  <td><b>{p.price}</b> ر.س{p.oldPrice ? <span className="xs muted" style={{ textDecoration: 'line-through', marginRight: 4 }}>{p.oldPrice}</span> : null}</td>
+                  <td><b>{p.price}</b> ر.ي{p.oldPrice ? <span className="xs muted" style={{ textDecoration: 'line-through', marginRight: 4 }}>{p.oldPrice}</span> : null}</td>
                   <td>{p.wholesale || '—'}</td>
                   <td>{p.stock ?? 0}</td>
                   <td><span className={'status-dot ' + (p.status || 'pending')}>{p.status === 'published' ? 'منشور' : p.status === 'rejected' ? 'مرفوض' : p.status === 'paused' ? 'موقوف' : 'قيد المراجعة'}</span></td>
@@ -238,7 +248,7 @@ export default function Merchant() {
                 <option value="">— اختر —</option>
                 {subs.map((c) => <option key={c.id} value={c.slug || c.id}>{c.name}</option>)}
               </select></label>
-            <label className="field"><span className="flabel">سعر التجزئة (ر.س) *</span>
+            <label className="field"><span className="flabel">سعر التجزئة (ر.ي) *</span>
               <input className="input" type="number" min="1" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
             <label className="field"><span className="flabel">السعر قبل الخصم</span>
               <input className="input" type="number" min="0" step="0.01" value={form.oldPrice} onChange={(e) => setForm({ ...form, oldPrice: e.target.value })} /></label>
@@ -278,11 +288,11 @@ export default function Merchant() {
                   <td className="mono">#{String(o.id).slice(-6)}</td>
                   <td><div style={{ fontWeight: 700 }}>{o.buyerName || '—'}</div><div className="xs muted" dir="ltr">{o.buyerPhone || ''}</div></td>
                   <td className="xs">{(o.items || []).map((i) => `${i.title} ×${i.qty}`).join(' · ').slice(0, 70)}</td>
-                  <td><b>{o.total}</b></td>
+                  <td><b>{o.subtotal}</b></td>
                   <td><span className={'status-dot ' + (o.status === 'cancelled' ? 'cancelled' : 'placed')}>{o.status}</span></td>
                   <td>
                     <select className="select" style={{ height: 30, fontSize: 11.5, width: 122 }} value={o.status}
-                      onChange={async (e) => { await setOrderStatus(o.id, e.target.value); load() }}>
+                      onChange={async (e) => { await setMerchantOrderStatus(o.id, user.uid, e.target.value, o.lineIds); load() }}>
                       {['placed', 'processing', 'shipped', 'delivered', 'cancelled'].map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </td>
@@ -305,7 +315,7 @@ function Customers({ orders }) {
     const k = o.uid || o.buyerEmail || o.buyerName
     if (!k) continue
     const c = map.get(k) || { name: o.buyerName, phone: o.buyerPhone, email: o.buyerEmail, orders: 0, total: 0 }
-    c.orders += 1; c.total += o.total || 0
+    c.orders += 1; c.total += o.subtotal || 0
     map.set(k, c)
   }
   const list = [...map.values()]
@@ -315,7 +325,7 @@ function Customers({ orders }) {
       <thead><tr><th>العميل</th><th>الجوال</th><th>الطلبات</th><th>إجمالي الشراء</th><th>تواصل</th></tr></thead>
       <tbody>{list.map((c, i) => (
         <tr key={i}><td><b>{c.name || '—'}</b><div className="xs muted" dir="ltr">{c.email || ''}</div></td>
-          <td dir="ltr">{c.phone || '—'}</td><td>{c.orders}</td><td>{c.total} ر.س</td>
+          <td dir="ltr">{c.phone || '—'}</td><td>{c.orders}</td><td>{c.total} ر.ي</td>
           <td>{c.phone ? <a className="btn btn-ghost btn-xs" href={'https://wa.me/' + String(c.phone).replace(/\D/g, '')} target="_blank" rel="noreferrer">واتساب</a> : '—'}</td></tr>
       ))}</tbody>
     </table></div>

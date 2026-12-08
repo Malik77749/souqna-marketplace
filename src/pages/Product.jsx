@@ -17,7 +17,7 @@ export default function Product({ id }) {
     return () => { alive = false }
   }, [id])
   const p = productById(id) || liveP
-  const { addToCart, toggleWish, wishlist, markViewed, viewed, cart } = useStore()
+  const { addToCart, toggleWish, wishlist, markViewed, viewed, cart, address } = useStore()
   const [qty, setQty] = useState(1)
   const [color, setColor] = useState(0)
   const [size, setSize] = useState(0)

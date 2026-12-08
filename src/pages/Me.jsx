@@ -104,9 +104,10 @@ function AuthCard({ onDone }) {
 
 /* ───────────────────────── profile editor ───────────────────────── */
 function ProfileForm({ profile, user }) {
+  const yemenCities = ['صنعاء', 'عدن', 'تعز', 'الحديدة', 'إب', 'المكلا', 'ذمار', 'سيئون', 'مأرب', 'شبوة']
   const [name, setName] = useState(profile?.name || '')
   const [phone, setPhone] = useState(profile?.phone || '')
-  const [city, setCity] = useState(profile?.city || 'الرياض')
+  const [city, setCity] = useState(yemenCities.includes(profile?.city) ? profile.city : yemenCities[0])
   const [msg, setMsg] = useState('')
   return (
     <form className="form-grid two" onSubmit={async (e) => {
@@ -118,10 +119,10 @@ function ProfileForm({ profile, user }) {
       <label className="field"><span className="flabel">الاسم</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span className="flabel">الجوال</span>
-        <input className="input" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xxxxxxxx" /></label>
+        <input className="input" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="7xxxxxxxx" /></label>
       <label className="field"><span className="flabel">المدينة</span>
         <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>
-          {['الرياض', 'جدة', 'مكة', 'المدينة', 'الدمام', 'الخبر', 'أبها', 'تبوك'].map((c) => <option key={c}>{c}</option>)}
+          {yemenCities.map((c) => <option key={c}>{c}</option>)}
         </select></label>
       <label className="field"><span className="flabel">البريد (غير قابل للتعديل)</span>
         <input className="input" dir="ltr" value={user.email || ''} disabled /></label>
@@ -247,7 +248,7 @@ export default function Me() {
                   <b style={{ fontSize: 13 }}>طلب #{String(o.id).slice(-8).toUpperCase()}</b>
                   <span className={'status-dot ' + (o.status === 'cancelled' ? 'cancelled' : 'placed')}>{o.status === 'cancelled' ? 'ملغي' : 'قيد التجهيز'}</span>
                 </div>
-                <div className="xs muted mt-1">{when(o.createdAt)} · {o.items?.length || 0} منتج · {(o.total || 0)} ر.س</div>
+                <div className="xs muted mt-1">{when(o.createdAt)} · {o.items?.length || 0} منتج · {(o.total || 0)} ر.ي</div>
                 <div className="row mt-2" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {(o.items || []).slice(0, 5).map((it, i) => (
                     <span key={i} className="chip" style={{ fontSize: 11 }}>{it.title} × {it.qty}</span>
@@ -266,7 +267,7 @@ export default function Me() {
                 <Link to={'/p/' + p.id}><div className="ph-mini">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <span>{p.emoji || '🛍️'}</span>}</div></Link>
                 <div className="trunc" style={{ fontSize: 12.5, fontWeight: 700, marginTop: 6 }}>{p.title}</div>
                 <div className="row between mt-1">
-                  <b style={{ fontSize: 13 }}>{p.price} ر.س</b>
+                  <b style={{ fontSize: 13 }}>{p.price} ر.ي</b>
                   <button className="linkish xs" onClick={async () => { await removeWish(user.uid, p.id); setWish((w) => w.filter((x) => x !== p.id)); setWishItems((it) => it.filter((x) => x.id !== p.id)) }}>إزالة</button>
                 </div>
               </div>

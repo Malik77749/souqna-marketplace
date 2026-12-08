@@ -69,7 +69,7 @@ function Routes() {
   if (path.startsWith('/checkout')) return <Checkout />
   if (path.startsWith('/order-success')) return <OrderSuccess id={seg(1)} />
 
-  if (path.startsWith('/me')) return <Me />
+  if (path === '/me' || path.startsWith('/me/')) return <Me />
   if (path.startsWith('/account')) return <Me />   // legacy links → new «أنا» page
   if (path.startsWith('/join')) return <Join />
   if (path.startsWith('/merchant')) return <Merchant />
@@ -95,7 +95,7 @@ export default function App() {
         <StoreProvider>
           <a href="#main" className="skip-link">تجاوز إلى المحتوى</a>
           <Header />
-          <main id="main"><Routes /></main>
+          <main id="main"><RouteContent /></main>
           <Footer />
           <BottomNav />
         </StoreProvider>
@@ -107,10 +107,8 @@ export default function App() {
 function RouteContent() {
   const { path } = useRouter()
   return (
-    <main id="main">
-      <RouteErrorBoundary key={path}>
-        <Routes />
-      </RouteErrorBoundary>
-    </main>
+    <RouteErrorBoundary key={path}>
+      <Routes />
+    </RouteErrorBoundary>
   )
 }

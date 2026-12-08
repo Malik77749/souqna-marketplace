@@ -16,6 +16,24 @@ service cloud.firestore {
     function ownsStore(storeId) {
       return signedIn() && get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == uid();
     }
+    function storeOwnedBy(storeId, ownerUid) {
+      return get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == ownerUid;
+    }
+    function validMerchantOrderItem(orderId, merchantUid, storeId, item) {
+      let product = get(/databases/$(database)/documents/products/$(item.id)).data;
+      let parent = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return item.id is string
+          && item.qty is number && item.qty > 0
+          && item.price is number && item.price > 0
+          && item.merchantId == merchantUid
+          && item.storeId == storeId
+          && product.status == 'published'
+          && product.ownerId == merchantUid
+          && product.storeId == storeId
+          && product.price == item.price
+          && product.title == item.title
+          && parent.items.hasAny([item]);
+    }
 
     /* ---------------- roles: admin only (server bootstraps first admin) ---- */
     match /roles/{userId} {
@@ -81,23 +99,55 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
     }
 
-    /* ------------------------------ orders ------------------------------- */
+    /* ------------------------------ orders ------------------------------ */
     match /orders/{orderId} {
-      // buyer sees own orders · merchant sees orders containing their uid ·
-      // admin sees everything. merchantIds is written by the buyer at checkout.
+      // Parent contains buyer identity, address and the whole basket: merchants never read it.
       allow read: if isAdmin()
-                  || (signedIn() && (resource.data.uid == uid()
-                      || resource.data.merchantIds.hasAny([uid()])));
+                  || (signedIn() && resource.data.uid == uid());
       allow create: if signedIn()
                     && request.resource.data.uid == uid()
                     && request.resource.data.status == 'placed'
                     && request.resource.data.total > 0
-                    && request.resource.data.merchantIds is list;
+                    && request.resource.data.items is list;
       allow update: if isAdmin()
-                    || (signedIn() && resource.data.merchantIds.hasAny([uid()]))
                     || (signedIn() && resource.data.uid == uid()
-                        && request.resource.data.status == 'cancelled');
+                        && request.resource.data.status == 'cancelled'
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']));
       allow delete: if isAdmin();
+
+      // Each merchant sees only their own line items and fulfillment details.
+      match /merchantOrders/{merchantOrderId} {
+        allow read: if isAdmin()
+                    || (signedIn() && resource.data.merchantId == uid());
+        allow create: if signedIn()
+                      && request.resource.data.orderId == orderId
+                      && request.resource.data.status == 'placed'
+                      && request.resource.data.items is list
+                      && request.resource.data.items.size() == 1
+                      && request.resource.data.merchantId is string
+                      && storeOwnedBy(request.resource.data.storeId, request.resource.data.merchantId)
+                      && !exists(/databases/$(database)/documents/orders/$(orderId))
+                      && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.uid == uid()
+                      && request.resource.data.buyerName == getAfter(/databases/$(database)/documents/orders/$(orderId)).data.buyerName
+                      && request.resource.data.buyerPhone == getAfter(/databases/$(database)/documents/orders/$(orderId)).data.buyerPhone
+                      && request.resource.data.address == getAfter(/databases/$(database)/documents/orders/$(orderId)).data.address
+                      && validMerchantOrderItem(orderId, request.resource.data.merchantId, request.resource.data.storeId, request.resource.data.items[0])
+                      && request.resource.data.subtotal == request.resource.data.items[0].price * request.resource.data.items[0].qty;
+        allow update: if isAdmin()
+                      || (signedIn()
+                          && resource.data.merchantId == uid()
+                          && request.resource.data.merchantId == resource.data.merchantId
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+                          && request.resource.data.status in ['processing', 'shipped', 'delivered', 'cancelled']
+                          && request.resource.data.updatedAt == request.time);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Collection-group queries need an explicit recursive match; the write rule above remains path-specific.
+    match /{path=**}/merchantOrders/{merchantOrderId} {
+      allow read: if isAdmin()
+                  || (signedIn() && resource.data.merchantId == uid());
     }
 
     /* ---------------------------- categories ----------------------------- */
