@@ -163,12 +163,13 @@ export default function Me() {
     return () => { alive = false }
   }, [user, tab])
 
-  if (loading) {
+  if (loading && !user) {
     return <div className="container page-pad"><div className="skeleton skeleton-card" style={{ height: 180 }} /></div>
   }
   if (!user) return <div className="container page-pad"><AuthCard /></div>
 
-  const initial = (profile?.name || user.email || 'م').trim().charAt(0)
+  const displayName = profile?.name || user.displayName || (user.email || '').split('@')[0] || 'مستخدم سوقنا'
+  const initial = displayName.trim().charAt(0)
 
   return (
     <div className="container page-pad" style={{ maxWidth: 900 }}>
@@ -178,7 +179,7 @@ export default function Me() {
           {user.photoURL ? <img src={user.photoURL} alt="" /> : initial}
         </div>
         <div className="grow" style={{ minWidth: 140 }}>
-          <div className="dt-name">{profile?.name || 'مستخدم سوقنا'}</div>
+          <div className="dt-name">{displayName}</div>
           <div className="dt-sub" dir="ltr" style={{ textAlign: 'right' }}>{user.email}</div>
         </div>
         <div className="row" style={{ gap: 8 }}>
