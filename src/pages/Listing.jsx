@@ -7,6 +7,7 @@ import {
 import { ProductCard, GridSkeleton } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import { listProducts } from '../lib/db.js'
+import { primaryProductImage } from '../lib/productImages.js'
 import * as I from '../components/Icons.jsx'
 import { useCatalog } from '../data/CatalogProvider.jsx'
 
@@ -30,7 +31,8 @@ export function Listing({ mode, dept, sub, leaf, query }) {
     listProducts({ max: 200 })
       .then((ps) => setLive(ps.map((p) => ({
         tone: p.tone || 'slate', emoji: p.emoji || '🛍️', rating: p.rating || 4.5, reviews: p.reviews || 0,
-        sold: p.sold || 0, size: (p.sizes || [])[0] || null, seller: p.storeName, image: p.image || '', ...p
+        sold: p.sold || 0, size: (p.sizes || [])[0] || null, seller: p.storeName, ...p,
+        imageUrl: primaryProductImage(p)
       }))))
       .catch(() => {})
   }, [])

@@ -7,6 +7,7 @@ import * as I from '../components/Icons.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { getProduct, placeOrder as dbPlaceOrder } from '../lib/db.js'
 import { useCatalog } from '../data/CatalogProvider.jsx'
+import { primaryProductImage } from '../lib/productImages.js'
 
 const COUPONS = {
   SOUQ10: { type: 'pct', value: 10, min: 0, label: 'خصم 10%' },
@@ -22,7 +23,7 @@ function normalizeCartProduct(product) {
     dept: product.dept || product.categoryId || '',
     sub: product.sub || product.subCategoryId || '',
     ...product,
-    imageUrl: product.imageUrl || product.image || '',
+    imageUrl: primaryProductImage(product),
     price: Number(product.price) || 0,
     oldPrice: Number(product.oldPrice ?? product.compareAtPrice ?? product.price) || 0,
     stock: Number(product.stock) || 0
@@ -141,7 +142,10 @@ export function Cart() {
           <div className="panel pad">
             {lines.map((l) => (
               <div className="cart-item" key={l.sig}>
-                <Link to={'/p/' + l.id} className="ci-img"><Art emoji={l.product.emoji} tone={l.product.tone} /></Link>
+                <Link to={'/p/' + l.id} className="ci-img" style={{ position: 'relative', display: 'block' }}>
+                  <Art emoji={l.product.emoji} tone={l.product.tone} />
+                  {l.product.imageUrl && <img src={l.product.imageUrl} alt={l.product.title} loading="lazy" style={{ position: 'absolute', inset: 0 }} onError={(event) => { event.currentTarget.style.display = 'none' }} />}
+                </Link>
                 <div>
                   <Link to={'/p/' + l.id} className="ci-title">{l.product.title}</Link>
                   <div className="ci-meta">
@@ -282,7 +286,7 @@ export function Checkout() {
     setAddress(form)
     try {
       const storeIds = [...new Set(lines.map((l) => l.product.storeId).filter(Boolean))]
-      const items = lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, emoji: l.product.emoji, tone: l.product.tone, color: l.color, size: l.size, storeId: l.product.storeId || null, storeName: l.product.storeName || null, merchantId: l.product.ownerId || null }))
+      const items = lines.map((l) => ({ id: l.id, qty: l.qty, price: l.product.price, title: l.product.title, imageUrl: primaryProductImage(l.product), emoji: l.product.emoji, tone: l.product.tone, color: l.color, size: l.size, storeId: l.product.storeId || null, storeName: l.product.storeName || null, merchantId: l.product.ownerId || null }))
       const orderId = await dbPlaceOrder({
         uid: user.uid, buyerName: form.name, buyerEmail: user.email || '', buyerPhone: form.phone,
         items, storeIds, subtotal, shipping, total, address: form, payment: pay
@@ -361,7 +365,7 @@ export function Checkout() {
                 </div>
                 {lines.map((l) => (
                   <div className="row" key={l.sig} style={{ gap: 10, padding: '8px 0', borderBottom: '1px solid var(--line-2)' }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 8, overflow: 'hidden', flex: 'none' }}><Art emoji={l.product.emoji} tone={l.product.tone} /></div>
+                    <div style={{ width: 44, height: 44, borderRadius: 8, overflow: 'hidden', flex: 'none', position: 'relative' }}><Art emoji={l.product.emoji} tone={l.product.tone} />{l.product.imageUrl && <img src={l.product.imageUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}</div>
                     <span className="small grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.product.title}</span>
                     <span className="small bold">×{l.qty}</span>
                     <span className="small bold">{formatAmount(l.product.price * l.qty)}</span>
@@ -413,8 +417,9 @@ export function OrderSuccess({ id }) {
             <div className="small muted">التوصيل إلى: {order.address?.city} — {order.address?.district} {order.address?.street}</div>
             <div className="order-thumbs">
               {order.items.map((it) => (
-                <div key={it.id} style={{ width: 54, height: 54, borderRadius: 8, overflow: 'hidden' }}>
-                  <Art emoji={it.emoji} tone={it.tone} />
+                  <div key={it.id} style={{ width: 54, height: 54, borderRadius: 8, overflow: 'hidden', position: 'relative' }}>
+                    <Art emoji={it.emoji} tone={it.tone} />
+                    {it.imageUrl && <img src={it.imageUrl} alt="" loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
                 </div>
               ))}
             </div>

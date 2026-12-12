@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, formatAmount, discountPct, useStore } from '../lib/core.jsx'
+import { primaryProductImage } from '../lib/productImages.js'
 import * as I from './Icons.jsx'
 
 /* ------------------------------------------------------------------ */
@@ -22,6 +23,7 @@ export function ProductCard({ p, rail = false, compact = false }) {
   const { addToCart, toggleWish, wishlist } = useStore()
   const wished = wishlist.includes(p.id)
   const off = discountPct(p.price, p.oldPrice)
+  const imageUrl = primaryProductImage(p)
   const badgeText =
     p.badge === 'bestseller' ? 'الأكثر مبيعاً' :
     p.badge === 'exclusive' ? 'حصري على سوقنا' :
@@ -31,7 +33,7 @@ export function ProductCard({ p, rail = false, compact = false }) {
     <article className={'pcard' + (rail ? ' rail-card' : '') + (p.stock === 0 ? ' pcard-oos' : '')}>
       <Link to={'/p/' + p.id} className="pcard-media" aria-label={p.title}>
         <Art emoji={p.emoji} tone={p.tone} />
-        {p.imageUrl && <img src={p.imageUrl} alt={p.title} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
+        {imageUrl && <img src={imageUrl} alt={p.title} loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
         <div className="pcard-badges">
           {off > 0 && <span className="badge deal">خصم {off}%</span>}
           {badgeText && <span className={'badge ' + p.badge}>{badgeText}</span>}

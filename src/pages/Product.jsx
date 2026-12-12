@@ -4,6 +4,7 @@ import { productById, relatedProducts, deptBySlug, subBySlug, PRODUCTS } from '.
 import { ProductCard, Art, Rail } from '../components/Product.jsx'
 import { Crumbs } from '../components/Layout.jsx'
 import { getProduct } from '../lib/db.js'
+import { primaryProductImage, productImagesOf } from '../lib/productImages.js'
 import * as I from '../components/Icons.jsx'
 import { useCatalog } from '../data/CatalogProvider.jsx'
 
@@ -13,7 +14,7 @@ export default function Product({ id }) {
   useEffect(() => {
     let alive = true
     setLoadingLive(true); setLiveP(null)
-    getProduct(id).then((x) => { if (alive) setLiveP(x ? { tone: 'slate', emoji: '🛍️', rating: 4.5, reviews: 0, sold: 0, colors: null, size: (x.sizes || [])[0] || null, dept: x.dept || '', sub: x.sub || '', ...x } : null) }).catch(() => {}).finally(() => { if (alive) setLoadingLive(false) })
+    getProduct(id).then((x) => { if (alive) setLiveP(x ? { tone: 'slate', emoji: '🛍️', rating: 4.5, reviews: 0, sold: 0, colors: null, size: (x.sizes || [])[0] || null, dept: x.dept || '', sub: x.sub || '', ...x, imageUrl: primaryProductImage(x) } : null) }).catch(() => {}).finally(() => { if (alive) setLoadingLive(false) })
     return () => { alive = false }
   }, [id])
   const p = productById(id) || liveP
@@ -50,12 +51,17 @@ export default function Product({ id }) {
   const related = relatedProducts(p, 10)
   const recent = viewed.map(productById).filter((x) => x && x.id !== p.id).slice(0, 8)
   const sizes = p.size ? [p.size, 'S', 'M', 'L', 'XL'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4) : null
+  const productImages = productImagesOf(p)
   const artVariants = [
     { emoji: p.emoji, tone: p.tone, label: 'أمامي' },
     { emoji: p.emoji, tone: 'slate', label: 'جانبي' },
     { emoji: p.emoji, tone: 'sand', label: 'العلبة' },
     { emoji: '📦', tone: 'teal', label: 'التغليف' }
   ]
+  const selectedArt = artVariants[Math.min(thumb, artVariants.length - 1)]
+  const galleryItems = productImages.length
+    ? productImages.map((imageUrl, index) => ({ label: `الصورة ${index + 1}`, imageUrl }))
+    : artVariants
 
   const specs = [
     ['العلامة التجارية', p.brand],
@@ -84,8 +90,8 @@ export default function Product({ id }) {
           {/* gallery */}
           <div className="pdp-gallery">
             <div className="pdp-main-img">
-              <Art emoji={artVariants[Math.max(0, thumb - (p.imageUrl ? 1 : 0))].emoji} tone={artVariants[Math.max(0, thumb - (p.imageUrl ? 1 : 0))].tone} />
-              {p.imageUrl && thumb === 0 && <img src={p.imageUrl} alt={p.title} onError={(event) => { event.currentTarget.style.display = 'none' }} />}
+              <Art emoji={selectedArt.emoji} tone={selectedArt.tone} />
+              {productImages[thumb] && <img src={productImages[thumb]} alt={`${p.title} — الصورة ${thumb + 1}`} onError={(event) => { event.currentTarget.style.display = 'none' }} />}
               {off > 0 && <span className="badge deal" style={{ position: 'absolute', top: 10, right: 10, fontSize: 12, padding: '5px 10px' }}>خصم {off}%</span>}
               <button
                 className={'pcard-fav' + (wished ? ' on' : '')}
@@ -97,7 +103,7 @@ export default function Product({ id }) {
               </button>
             </div>
             <div className="pdp-thumbs">
-              {(p.imageUrl ? [{ label: 'الصورة الرئيسية', imageUrl: p.imageUrl }, ...artVariants] : artVariants).map((v, i) => (
+              {galleryItems.map((v, i) => (
                 <button key={v.label} className={'pdp-thumb' + (i === thumb ? ' on' : '')} onClick={() => setThumb(i)} aria-label={v.label}>
                   {v.imageUrl ? <img src={v.imageUrl} alt="" /> : <Art emoji={v.emoji} tone={v.tone} />}
                 </button>

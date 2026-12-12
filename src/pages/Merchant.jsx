@@ -8,26 +8,49 @@ import {
 } from '../lib/db.js'
 import { getStorageSafe } from '../lib/firebase.js'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
+import { primaryProductImage, productImagesOf } from '../lib/productImages.js'
 import * as I from '../components/Icons.jsx'
 
 /* ─────────── image field: real Storage upload, honest fallback ─────────── */
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+function uploadErrorMessage(error) {
+  const code = error?.code || 'storage/unknown'
+  if (code === 'storage/unauthenticated') return 'انتهت جلسة الدخول. سجّل الدخول مجدداً ثم أعد المحاولة.'
+  if (code === 'storage/unauthorized') return 'لا تسمح صلاحيات Firebase برفع هذه الصورة لهذا الحساب. لم يُحفظ الملف.'
+  if (['storage/bucket-not-found', 'storage/no-default-bucket', 'storage/quota-exceeded', 'storage/unknown'].includes(code)) {
+    return `تعذّر الوصول إلى Firebase Storage (${code}). التخزين السحابي غير متاح أو غير مهيأ في المشروع الحالي؛ لم تُحفظ الصورة. يمكنك لصق رابط صورة مباشر مؤقتاً.`
+  }
+  return `تعذّر رفع الصورة (${code}). تحقق من الاتصال ونوع الملف ثم أعد المحاولة.`
+}
+
+function validateImage(file, maxBytes) {
+  if (!IMAGE_TYPES.has(file.type)) return 'الأنواع المدعومة: JPEG وPNG وWebP.'
+  if (!file.size || file.size >= maxBytes) return `حجم الصورة يجب أن يكون أقل من ${Math.floor(maxBytes / 1024 / 1024)} ميغابايت.`
+  return ''
+}
+
 function ImageField({ label, value, onChange, path = 'products', square = false }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const pick = async (e) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
+    const invalid = validateImage(file, 3 * 1024 * 1024)
+    if (invalid) { setErr(invalid); return }
     setBusy(true); setErr('')
     try {
       const storage = await getStorageSafe()
-      if (!storage) throw new Error('Firebase Storage غير مفعّل في هذا المشروع (خطة Spark لا تنشئ bucket) — ألصق رابط صورة بدلاً من الرفع.')
+      if (!storage) throw Object.assign(new Error('Firebase Storage غير متاح'), { code: 'storage/bucket-not-found' })
       const { auth } = await import('../lib/firebase.js')
       const uid = auth.currentUser?.uid
+      if (!uid) throw Object.assign(new Error('المستخدم غير مسجل الدخول'), { code: 'storage/unauthenticated' })
       const r = sref(storage, `${path}/${uid}/${Date.now()}_${file.name.replace(/[^\w.\-]/g, '_')}`)
-      await uploadBytes(r, file)
+      await uploadBytes(r, file, { contentType: file.type, cacheControl: 'public,max-age=3600' })
       onChange(await getDownloadURL(r))
-    } catch (e2) {
-      setErr((e2?.message || 'تعذّر الرفع').replace('Firebase Storage: ', ''))
+    } catch (error) {
+      setErr(uploadErrorMessage(error))
     } finally { setBusy(false) }
   }
   return (
@@ -40,17 +63,106 @@ function ImageField({ label, value, onChange, path = 'products', square = false 
         <input className="input" style={{ flex: 1 }} dir="ltr" value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder="https://..." />
         <label className="btn btn-ghost btn-xs" style={{ height: 34, whiteSpace: 'nowrap', cursor: 'pointer' }}>
           {busy ? '...' : 'رفع'}
-          <input type="file" accept="image/*" hidden onChange={pick} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
         </label>
       </div>
-      {err && <div className="upload-warn">{err}</div>}
+      {err && <div className="upload-warn" role="alert">{err}</div>}
+    </div>
+  )
+}
+
+function ProductImagesField({ value = [], onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState('')
+  const [err, setErr] = useState('')
+  const [urlDraft, setUrlDraft] = useState('')
+  const images = productImagesOf({ images: value })
+
+  const addFiles = async (event) => {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (!files.length) return
+    if (images.length + files.length > 8) {
+      setErr(`يمكن إضافة 8 صور كحد أقصى؛ لديك حالياً ${images.length}.`)
+      return
+    }
+    const invalid = files.map((file) => validateImage(file, 4 * 1024 * 1024)).find(Boolean)
+    if (invalid) { setErr(invalid); return }
+
+    setBusy(true); setErr('')
+    const uploaded = []
+    try {
+      const storage = await getStorageSafe()
+      if (!storage) throw Object.assign(new Error('Firebase Storage غير متاح'), { code: 'storage/bucket-not-found' })
+      const { auth } = await import('../lib/firebase.js')
+      const uid = auth.currentUser?.uid
+      if (!uid) throw Object.assign(new Error('المستخدم غير مسجل الدخول'), { code: 'storage/unauthenticated' })
+
+      for (const [index, file] of files.entries()) {
+        setProgress(`رفع الصورة ${index + 1} من ${files.length}…`)
+        const safeName = file.name.replace(/[^\w.\-]/g, '_')
+        const ref = sref(storage, `products/${uid}/${Date.now()}_${index}_${safeName}`)
+        await uploadBytes(ref, file, { contentType: file.type, cacheControl: 'public,max-age=3600' })
+        uploaded.push(await getDownloadURL(ref))
+        onChange([...images, ...uploaded])
+      }
+    } catch (error) {
+      setErr(uploadErrorMessage(error))
+    } finally {
+      setBusy(false); setProgress('')
+    }
+  }
+
+  const addUrls = () => {
+    const entries = urlDraft.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+    if (!entries.length) return
+    if (images.length + entries.length > 8) { setErr('يمكن إضافة 8 صور كحد أقصى.'); return }
+    const invalid = entries.some((item) => {
+      try { return !['http:', 'https:'].includes(new URL(item).protocol) } catch { return true }
+    })
+    if (invalid) { setErr('أدخل رابط صورة صحيحاً يبدأ بـ https:// أو http://، رابطاً واحداً في كل سطر.'); return }
+    onChange([...new Set([...images, ...entries])])
+    setUrlDraft(''); setErr('')
+  }
+
+  return (
+    <div className="field">
+      <span className="flabel">صور المنتج (حتى 8 صور)</span>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <label className="btn btn-ghost btn-xs" style={{ height: 34, cursor: busy ? 'wait' : 'pointer' }}>
+          {busy ? (progress || 'جارٍ الرفع…') : 'اختيار صور من الاستوديو'}
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden disabled={busy || images.length >= 8} onChange={addFiles} />
+        </label>
+        <span className="xs muted">JPEG أو PNG أو WebP، أقل من 4 ميغابايت للصورة</span>
+      </div>
+
+      {images.length > 0 && (
+        <div className="merchant-image-grid" aria-label="صور المنتج">
+          {images.map((src, index) => (
+            <div className="merchant-image-card" key={`${src}-${index}`}>
+              <img src={src} alt={`صورة المنتج ${index + 1}`} loading="lazy" />
+              <div className="merchant-image-actions">
+                <button type="button" className="btn btn-ghost btn-xs" onClick={() => onChange([src, ...images.filter((_, i) => i !== index)])} disabled={index === 0}>رئيسية</button>
+                <button type="button" className="btn btn-no btn-xs" onClick={() => onChange(images.filter((_, i) => i !== index))} aria-label={`حذف الصورة ${index + 1}`}>حذف</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="row mt-2" style={{ gap: 8, alignItems: 'stretch' }}>
+        <textarea className="input" rows={2} value={urlDraft} onChange={(event) => setUrlDraft(event.target.value)} placeholder={'أو الصق روابط الصور (رابط واحد في كل سطر)'} aria-label="روابط صور المنتج" />
+        <button type="button" className="btn btn-ghost btn-xs" onClick={addUrls} style={{ minWidth: 100 }}>إضافة روابط</button>
+      </div>
+      <div className="xs muted mt-1">يمكن حفظ الصور كرابط مباشر. رفع الملفات من الجهاز يتطلب أن تكون خدمة Firebase Storage مفعّلة للمشروع.</div>
+      {err && <div className="upload-warn" role="alert">{err}</div>}
     </div>
   )
 }
 
 const EMPTY_P = {
   title: '', brand: '', dept: 'electronics', sub: '', price: '', oldPrice: '',
-  wholesale: '', stock: 10, sku: '', image: '', emoji: '🛍️', description: '',
+  wholesale: '', stock: 10, sku: '', image: '', images: [], emoji: '🛍️', description: '',
   colors: '', sizes: '', express: false, freeShip: true, status: 'pending'
 }
 
@@ -116,10 +228,11 @@ export default function Merchant() {
 
   const startEdit = (p) => {
     setEditing(p.id)
+    const images = productImagesOf(p)
     setForm({
       title: p.title || '', brand: p.brand || '', dept: p.dept || 'electronics', sub: p.sub || '',
       price: p.price ?? '', oldPrice: p.oldPrice ?? '', wholesale: p.wholesale ?? '', stock: p.stock ?? 0,
-      sku: p.sku || '', image: p.image || '', emoji: p.emoji || '🛍️', description: p.description || '',
+      sku: p.sku || '', image: primaryProductImage(p), images, emoji: p.emoji || '🛍️', description: p.description || '',
       colors: (p.colors || []).join(', '), sizes: (p.sizes || []).join(', '),
       express: !!p.express, freeShip: p.freeShip !== false, status: p.status || 'pending'
     })
@@ -134,7 +247,9 @@ export default function Merchant() {
       price: Number(form.price) || 0, oldPrice: Number(form.oldPrice) || 0,
       wholesale: Number(form.wholesale) || 0, stock: Number(form.stock) || 0,
       sku: form.sku || 'SQ-' + Date.now().toString().slice(-6),
-      image: form.image, emoji: form.emoji || '🛍️', description: form.description,
+      images: productImagesOf({ images: form.images, image: form.image }),
+      image: primaryProductImage({ images: form.images, image: form.image }),
+      emoji: form.emoji || '🛍️', description: form.description,
       colors: form.colors ? form.colors.split(',').map((s) => s.trim()).filter(Boolean) : [],
       sizes: form.sizes ? form.sizes.split(',').map((s) => s.trim()).filter(Boolean) : [],
       express: !!form.express, freeShip: !!form.freeShip,
@@ -208,7 +323,7 @@ export default function Merchant() {
               {products.length === 0 && <tr><td colSpan={6}><div className="empty-mini">لا منتجات — ابدأ بـ «إضافة منتج».</div></td></tr>}
               {products.map((p) => (
                 <tr key={p.id}>
-                  <td><div className="t-title"><span className="t-thumb">{p.image ? <img src={p.image} alt="" /> : (p.emoji || '🛍️')}</span>
+                  <td><div className="t-title"><span className="t-thumb">{primaryProductImage(p) ? <img src={primaryProductImage(p)} alt="" /> : (p.emoji || '🛍️')}</span>
                     <div><div style={{ fontWeight: 700 }}>{p.title}</div><div className="xs muted">{p.brand} · {p.sku}</div></div></div></td>
                   <td><b>{p.price}</b> ر.ي{p.oldPrice ? <span className="xs muted" style={{ textDecoration: 'line-through', marginRight: 4 }}>{p.oldPrice}</span> : null}</td>
                   <td>{p.wholesale || '—'}</td>
@@ -264,7 +379,7 @@ export default function Merchant() {
               <textarea className="input" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
           </div>
           <div className="mt-2">
-            <ImageField label="صورة المنتج" value={form.image} onChange={(v) => setForm({ ...form, image: v })} />
+            <ProductImagesField value={form.images} onChange={(images) => setForm({ ...form, images, image: images[0] || '' })} />
           </div>
           <div className="row mt-2" style={{ gap: 14, flexWrap: 'wrap', fontSize: 12.5 }}>
             <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={form.express} onChange={(e) => setForm({ ...form, express: e.target.checked })} /> توصيل إكسبرس</label>

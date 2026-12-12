@@ -10,6 +10,7 @@ import {
 } from '../lib/db.js'
 import { db } from '../lib/firebase.js'
 import { doc, setDoc, collection, getDocs, query, limit } from 'firebase/firestore'
+import { primaryProductImage } from '../lib/productImages.js'
 import * as I from '../components/Icons.jsx'
 
 const money = (n) => (Number(n) || 0).toLocaleString('en-US')
@@ -225,7 +226,7 @@ export default function AdminDashboard() {
               {products.length === 0 && <tr><td colSpan={6}><div className="empty-mini">لا منتجات في Firestore بعد.</div></td></tr>}
               {products.map((p) => (
                 <tr key={p.id}>
-                  <td><div className="t-title"><span className="t-thumb">{p.image ? <img src={p.image} alt="" loading="lazy" /> : (p.emoji || '🛍️')}</span>
+                  <td><div className="t-title"><span className="t-thumb">{primaryProductImage(p) ? <img src={primaryProductImage(p)} alt="" loading="lazy" /> : (p.emoji || '🛍️')}</span>
                     <div><div style={{ fontWeight: 700, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
                       <div className="xs muted">{p.brand} · {p.storeName || (p.storeId ? p.storeId.slice(0, 8) : 'كتالوج قديم — غير مرتبط بمتجر')}</div></div></div></td>
                   <td className="xs">{p.storeName || (p.storeId ? p.storeId.slice(0, 8) : 'غير مرتبط')}</td>

@@ -6,6 +6,7 @@ import {
   createUserWithEmailAndPassword, sendPasswordResetEmail
 } from '../lib/firebase.js'
 import { myOrders, listWishlist, getProduct, updateUserProfile, storeOfOwner, when, removeWish, listStores } from '../lib/db.js'
+import { primaryProductImage } from '../lib/productImages.js'
 import * as I from '../components/Icons.jsx'
 
 const GoogleIcon = () => (
@@ -265,7 +266,7 @@ export default function Me() {
           <div className="grid-cards">
             {wishItems.map((p) => (
               <div key={p.id} className="card" style={{ padding: 10 }}>
-                <Link to={'/p/' + p.id}><div className="ph-mini">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <span>{p.emoji || '🛍️'}</span>}</div></Link>
+                <Link to={'/p/' + p.id}><div className="ph-mini">{primaryProductImage(p) ? <img src={primaryProductImage(p)} alt={p.title || ''} loading="lazy" /> : <span>{p.emoji || '🛍️'}</span>}</div></Link>
                 <div className="trunc" style={{ fontSize: 12.5, fontWeight: 700, marginTop: 6 }}>{p.title}</div>
                 <div className="row between mt-1">
                   <b style={{ fontSize: 13 }}>{p.price} ر.ي</b>
