@@ -1,43 +1,54 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 /* ------------------------------------------------------------------
-   Minimal hash router — works on GitHub Pages without rewrites
+   Lightweight history router with backwards compatibility for hash links
    ------------------------------------------------------------------ */
 const RouterCtx = createContext(null)
 
-export function parseHash(hash) {
-  const raw = (hash || '').replace(/^#/, '')
-  const [pathPart, queryPart] = raw.split('?')
+function parseRoute(raw) {
+  const [pathPart, queryPart] = (raw || '/').split('?')
   const path = pathPart || '/'
-  const query = {}
-  if (queryPart) {
-    for (const pair of queryPart.split('&')) {
-      const [k, v] = pair.split('=')
-      if (k) query[decodeURIComponent(k)] = decodeURIComponent(v || '')
-    }
-  }
+  const query = Object.fromEntries(new URLSearchParams(queryPart || '').entries())
   return { path: path.startsWith('/') ? path : '/' + path, query }
 }
 
+export function parseHash(hash) {
+  return parseRoute((hash || '').replace(/^#/, ''))
+}
+
+function parseLocation() {
+  const { hash, pathname, search } = window.location
+  return hash.startsWith('#/') ? parseHash(hash) : parseRoute(pathname + search)
+}
+
 export function RouterProvider({ children }) {
-  const [route, setRoute] = useState(() => parseHash(window.location.hash))
+  const [route, setRoute] = useState(parseLocation)
   useEffect(() => {
-    const onHash = () => {
-      setRoute(parseHash(window.location.hash))
+    const syncRoute = () => {
+      setRoute(parseLocation())
       window.scrollTo({ top: 0, behavior: 'auto' })
     }
+    const onHash = () => {
+      if (window.location.hash.startsWith('#/')) syncRoute()
+    }
+    window.addEventListener('popstate', syncRoute)
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    return () => {
+      window.removeEventListener('popstate', syncRoute)
+      window.removeEventListener('hashchange', onHash)
+    }
   }, [])
 
   const navigate = useCallback((to, opts = {}) => {
     const next = to.startsWith('/') ? to : '/' + to
-    if (opts.replace) {
-      window.location.replace('#' + next)
-    } else if (window.location.hash === '#' + next) {
+    const current = window.location.pathname + window.location.search
+    if (current === next && !window.location.hash.startsWith('#/')) {
       window.scrollTo({ top: 0 })
     } else {
-      window.location.hash = next
+      const method = opts.replace ? 'replaceState' : 'pushState'
+      window.history[method]({}, '', next)
+      setRoute(parseLocation())
+      window.scrollTo({ top: 0, behavior: 'auto' })
     }
   }, [])
 
@@ -55,7 +66,7 @@ export function Link({ to, children, className, onClick, ...rest }) {
   const { navigate } = useRouter()
   return (
     <a
-      href={'#' + (to.startsWith('/') ? to : '/' + to)}
+      href={to.startsWith('/') ? to : '/' + to}
       className={className}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return

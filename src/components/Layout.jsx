@@ -329,10 +329,10 @@ export function Footer() {
             <div className="logo"><span className="logo-mark">س</span> سوقنا</div>
             <p>سوقنا مساحة تسوق تجريبية موجهة للمتسوقين في اليمن، مع تجربة عربية واضحة ومنتجات متنوعة.</p>
             <div className="foot-social">
-              <a href="#/" aria-label="X">𝕏</a>
-              <a href="#/" aria-label="Instagram">◎</a>
-              <a href="#/" aria-label="TikTok">♪</a>
-              <a href="#/" aria-label="YouTube">▶</a>
+              <a href="/" aria-label="X">𝕏</a>
+              <a href="/" aria-label="Instagram">◎</a>
+              <a href="/" aria-label="TikTok">♪</a>
+              <a href="/" aria-label="YouTube">▶</a>
             </div>
           </div>
           {cols.map((c) => (
